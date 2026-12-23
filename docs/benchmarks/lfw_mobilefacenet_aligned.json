@@ -1,0 +1,132 @@
+{
+  "images": 860,
+  "images_detected": 860,
+  "identities": 80,
+  "detection_rate": 1.0,
+  "aligned": {
+    "loo_identification_accuracy": 99.884,
+    "enroll3_identification_accuracy": 99.839,
+    "genuine_mean": 0.7539,
+    "impostor_mean": 0.0206,
+    "impostor_p999": 0.4537,
+    "impostor_p9999": 0.5389,
+    "genuine_p1": 0.4678,
+    "thresholds": {
+      "0.40": {
+        "tar": 0.9956,
+        "far": 0.00356,
+        "accuracy": 0.9964
+      },
+      "0.45": {
+        "tar": 0.9921,
+        "far": 0.00107,
+        "accuracy": 0.9988
+      },
+      "0.50": {
+        "tar": 0.9852,
+        "far": 0.00034,
+        "accuracy": 0.9993
+      },
+      "0.55": {
+        "tar": 0.9722,
+        "far": 8e-05,
+        "accuracy": 0.9992
+      },
+      "0.60": {
+        "tar": 0.9411,
+        "far": 2e-05,
+        "accuracy": 0.9985
+      },
+      "0.65": {
+        "tar": 0.8728,
+        "far": 1e-05,
+        "accuracy": 0.9967
+      },
+      "0.70": {
+        "tar": 0.7541,
+        "far": 0.0,
+        "accuracy": 0.9937
+      }
+    },
+    "tar_at_far": {
+      "0.01": {
+        "tar": 0.9971,
+        "far": 0.01,
+        "threshold": 0.3511
+      },
+      "0.001": {
+        "tar": 0.9917,
+        "far": 0.001,
+        "threshold": 0.4538
+      },
+      "0.0001": {
+        "tar": 0.976,
+        "far": 0.0001,
+        "threshold": 0.5392
+      }
+    }
+  },
+  "centre_crop": {
+    "loo_identification_accuracy": 95.93,
+    "enroll3_identification_accuracy": 95.0,
+    "genuine_mean": 0.6355,
+    "impostor_mean": 0.0412,
+    "impostor_p999": 0.5014,
+    "impostor_p9999": 0.6,
+    "genuine_p1": 0.1256,
+    "thresholds": {
+      "0.40": {
+        "tar": 0.9054,
+        "far": 0.00786,
+        "accuracy": 0.9899
+      },
+      "0.45": {
+        "tar": 0.8688,
+        "far": 0.00287,
+        "accuracy": 0.9938
+      },
+      "0.50": {
+        "tar": 0.8212,
+        "far": 0.00104,
+        "accuracy": 0.9944
+      },
+      "0.55": {
+        "tar": 0.7565,
+        "far": 0.00029,
+        "accuracy": 0.9935
+      },
+      "0.60": {
+        "tar": 0.6623,
+        "far": 0.0001,
+        "accuracy": 0.9912
+      },
+      "0.65": {
+        "tar": 0.5447,
+        "far": 3e-05,
+        "accuracy": 0.9883
+      },
+      "0.70": {
+        "tar": 0.4013,
+        "far": 1e-05,
+        "accuracy": 0.9846
+      }
+    },
+    "tar_at_far": {
+      "0.01": {
+        "tar": 0.9133,
+        "far": 0.01,
+        "threshold": 0.387
+      },
+      "0.001": {
+        "tar": 0.8187,
+        "far": 0.001,
+        "threshold": 0.5017
+      },
+      "0.0001": {
+        "tar": 0.6576,
+        "far": 0.0001,
+        "threshold": 0.6022
+      }
+    }
+  }
+}

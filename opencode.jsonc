@@ -1,0 +1,37 @@
+{
+  // OpenCode V2 project configuration — https://opencode.ai/docs/config
+  "$schema": "https://opencode.ai/config.json",
+
+  // Always-on project knowledge. Keep these files factual: they are how agents
+  // avoid guessing about this codebase.
+  "instructions": [
+    "AGENTS.md",
+    ".opencode/rules/no-hallucination.md",
+    "docs/ARCHITECTURE.md",
+    "docs/API.md",
+    "docs/PAYROLL.md",
+    "docs/SECURITY_PRIVACY.md",
+    "docs/AI_ACCURACY.md",
+    "docs/TESTING.md"
+  ],
+
+  // Project skills: the 8 Android skills in .opencode/skills/ plus 4 KaziPulse skills.
+  "skills": [".opencode/skills"],
+
+  // Sensible guardrails for actions that are hard to undo.
+  "permissions": [
+    { "action": "shell", "resource": "git push *", "effect": "ask" },
+    { "action": "shell", "resource": "rm -rf *", "effect": "ask" }
+  ],
+
+  "commands": {
+    "verify": {
+      "description": "Run KaziPulse checks: Kotlin unit tests, backend tests, .gs syntax, debug compile",
+      "template": "Run the full local verification for this repo and report exact command output:\n1. `node --test backend/tests/*.test.js`\n2. Syntax-check every backend/*.gs file with `node -e \"new (require('vm').Script)(require('fs').readFileSync(process.argv[1], 'utf8'))\" <file>`\n3. `JAVA_HOME=$HOME/tools/jdk-17 ANDROID_HOME=$HOME/Android/Sdk ./gradlew :app:testDebugUnitTest :app:compileDebugKotlin --console=plain`\nDo not claim a pass for any step you did not actually run. Summarise failures precisely."
+    },
+    "verify-apk": {
+      "description": "Build a release APK and verify signing and security flags",
+      "template": "Build a signed release APK using the local signing properties in ~/.config/kazipulse/signing.properties (never print the passwords), run apksigner verify and aapt2 dump badging/xmltree, and confirm: signed, usesCleartextTraffic=false, allowBackup=false, dataExtractionRules present. Copy it to dist/ and print its size and sha256."
+    }
+  }
+}

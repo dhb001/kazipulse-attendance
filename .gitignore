@@ -1,0 +1,26 @@
+# Android / Gradle
+.gradle/
+.kotlin/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+captures/
+.cxx/
+*.hprof
+
+# Signing and secrets — never commit keystores or passwords
+*.jks
+*.keystore
+keystore.properties
+signing.properties
+backend/.clasp.json
+.env
+.env.*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+*~
