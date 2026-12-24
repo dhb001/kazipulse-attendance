@@ -19,7 +19,7 @@ Common error codes: `BAD_REQUEST`, `METHOD_NOT_ALLOWED`, `AUTH_REQUIRED`,
 `INVALID_INPUT`, `INVALID_USERNAME`, `INVALID_PIN`, `INVALID_ROLE`,
 `INVALID_CREDENTIALS`, `TOO_MANY_ATTEMPTS`, `UNKNOWN_WORKER`,
 `INACTIVE_WORKER`, `UNKNOWN_SITE`, `INACTIVE_SITE`, `INVALID_EVENT`,
-`INVALID_TEMPLATE`, `NOT_FOUND`, `USERNAME_TAKEN`, `LAST_OWNER`, `BUSY`,
+`INVALID_TEMPLATE`, `CONSENT_REQUIRED`, `NOT_FOUND`, `USERNAME_TAKEN`, `LAST_OWNER`, `BUSY`,
 `PAYROLL_DISABLED`, `INVALID_WEEK`, `EMPLOYEE_ID_TAKEN`, `SETUP_CODE_USED`,
 `INVALID_SETUP_CODE`, `NOT_SETUP`, `ALREADY_SETUP`.
 
@@ -103,8 +103,10 @@ Validation highlights:
   chars; `phone` (mobile number) required, ≤ 40 chars with 7–15 digits;
   `trade` optional ≤ 60 chars; rates optional 0–100,000,000 (2 decimals);
   `siteIds` optional but every ID must exist; `notes` optional ≤ 500 chars.
-- Template vector: base64 of 768 bytes = 192 little-endian float32 values,
-  all finite, squared norm between 0.2 and 5.0. 1–5 vectors per template.
+- Template: worker must exist and have a nonblank `consentAt` (worker updates
+  in the same sync are applied first; otherwise `CONSENT_REQUIRED`). Vector is
+  base64 of 768 bytes = 192 little-endian float32 values, all finite, squared
+  norm between 0.2 and 5.0. 1–5 vectors per template.
 - Event: worker and site exist and are active; `type` is `IN` or `OUT`.
   Online `FACE` events sent with `timeSource: "SERVER"` ignore device `at` and
   are stamped with the server receipt time (internet time). Events with
@@ -198,6 +200,9 @@ Validation highlights:
 
 - `setup()` — run once from the editor to create the three spreadsheets and
   return the one-time setup code.
+- `migrateWorkspace()` — idempotent schema upgrade for existing workspaces;
+  adds the Master `Workers` `employeeId` header if missing and returns
+  `{ ok, headerAdded, workersNeedingEmployeeId }` for workers still missing IDs.
 - `rebuildPublicSheet()` — rebuild the public `Attendance` tab from Master.
 - `regenerateSetupCode()` — issue a new one-time setup code.
 - `setOwnerPin(username, newPin)` — recovery helper; rotates PIN and revokes

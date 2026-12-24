@@ -8,7 +8,7 @@ Compose and a low-cost Google Apps Script + Google Sheets backend — no servers
 to rent.
 
 **Latest build:** `dist/kazipulse-1.0.0-release.apk` · 36,266,481 bytes ·
-SHA-256 `caad9f531dfbce56083ef35c396fa73daad3d770ad2cc5e49dfdeb9d273fee0a`
+SHA-256 `a61b280585caed6b06853efed6220bd6a10ae32ee6f75285503100e1396d89d0`
 · signed release (v2), minSdk 26 (Android 8.0+), arm64-v8a + armeabi-v7a.
 
 ## What it does
@@ -100,7 +100,7 @@ app/                  Android app (Kotlin + Jetpack Compose)
     ui/               Theme, components, Auth, Gate, People, Enrollment, Activity, Payroll, Settings
   src/main/assets/mobilefacenet.tflite   bundled model (sha256 d8ba40c0…443b)
   src/test/           JVM unit tests (86)
-backend/              Apps Script sources + Node test harness (35 tests)
+backend/              Apps Script sources + Node test harness (38 tests)
 docs/                 Architecture, API, payroll, setup, security/privacy, UX, testing, AI accuracy, notices
 tools/                face_benchmark.py
 dist/                 signed release APK
@@ -148,7 +148,7 @@ distribution/updates.
 ### Backend tests
 
 ```bash
-node --test backend/tests/*.test.js                # 35 tests, Node 18+
+node --test backend/tests/*.test.js                # 38 tests, Node 18+
 ```
 
 ## Verification status (v1.0.0)
@@ -157,7 +157,7 @@ node --test backend/tests/*.test.js                # 35 tests, Node 18+
 | --- | --- |
 | Kotlin JVM unit tests (`:app:testDebugUnitTest`) | 86 tests, 0 failures |
 | `:app:compileDebugKotlin`, `:app:assembleDebug` | successful |
-| Backend Node tests (`node --test backend/tests/*.test.js`) | 35 tests, 35 pass |
+| Backend Node tests (`node --test backend/tests/*.test.js`) | 38 tests, 38 pass |
 | All `backend/*.gs` syntax check (`vm.Script`) | pass |
 | Signed release build + `apksigner verify` | v2 signature verifies |
 | Release manifest: cleartext off, backup off, extraction rules | verified via `aapt2` |

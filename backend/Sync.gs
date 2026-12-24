@@ -271,6 +271,7 @@ function handleSync_(body, auth) {
     var now = new Date();
     var nowIso = now.toISOString();
     var nowMs = now.getTime();
+    ensureWorkersHeader_(master);
     var settings = readSettings_(master);
     var isOwner = auth.user.role === 'owner';
     var isAdminOrOwner = auth.user.role === 'owner' || auth.user.role === 'admin';
@@ -349,7 +350,11 @@ function handleSync_(body, auth) {
         try {
           if (!raw || typeof raw !== 'object') throw apiError_('INVALID_TEMPLATE', 'Invalid face template.');
           var workerId = cleanId_(raw.workerId, 'worker id');
-          if (!workersById[workerId]) throw apiError_('UNKNOWN_WORKER', 'That worker does not exist on the server.');
+          var tplWorker = workersById[workerId];
+          if (!tplWorker) throw apiError_('UNKNOWN_WORKER', 'That worker does not exist on the server.');
+          if (!String(tplWorker.consentAt || '').trim()) {
+            throw apiError_('CONSENT_REQUIRED', 'Record the person\'s consent before saving face data.');
+          }
           var vectors = raw.vectors;
           if (!Array.isArray(vectors) || vectors.length < 1 || vectors.length > 5) {
             throw apiError_('INVALID_TEMPLATE', 'A face template needs 1 to 5 samples.');

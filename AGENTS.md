@@ -78,7 +78,7 @@ app/src/main/java/com/kazipulse/attendance/
 app/src/main/assets/mobilefacenet.tflite   (5,233,396 bytes, sha256 d8ba40c0…443b)
 app/src/test/java/…                        JVM unit tests (86 tests)
 backend/      Apps Script sources (Config, Utils, Auth, Setup, Sync, PayrollCore, Payroll, Code)
-backend/tests gas_mock.js + node:test suites (35 tests)
+backend/tests gas_mock.js + node:test suites (38 tests)
 tools/        face_benchmark.py
 docs/         architecture, API, payroll, setup, security, UX, testing, AI accuracy, third-party notices, benchmark JSON
 .opencode/    OpenCode config assets: skills (8 imported + 4 project), agents, rules
@@ -134,7 +134,7 @@ requires Kotlin 2.4+; do not downgrade.
 
 ## Definition of done
 
-- [ ] `node --test backend/tests/*.test.js` passes (35 tests) if backend touched
+- [ ] `node --test backend/tests/*.test.js` passes (38 tests) if backend touched
 - [ ] `./gradlew :app:testDebugUnitTest` passes if Kotlin touched
 - [ ] `./gradlew :app:compileDebugKotlin` (or `assembleDebug`) succeeds
 - [ ] Docs updated for any contract/behaviour change

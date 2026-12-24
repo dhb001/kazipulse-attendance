@@ -21,7 +21,7 @@ export PATH=$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH
 
 Run and report exact output summaries for:
 
-1. `node --test backend/tests/*.test.js` (expect 35 tests).
+1. `node --test backend/tests/*.test.js` (expect 38 tests).
 2. Syntax parse every `backend/*.gs` with
    `node -e 'new (require("vm").Script)(require("fs").readFileSync(process.argv[1],"utf8"))' <file>`.
 3. `./gradlew :app:testDebugUnitTest :app:compileDebugKotlin --console=plain`

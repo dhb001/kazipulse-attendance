@@ -11,7 +11,7 @@ Do not quote a result unless it was produced by the command described.
 | Kotlin compile | `./gradlew :app:compileDebugKotlin --console=plain` | BUILD SUCCESSFUL |
 | Debug APK | `./gradlew :app:assembleDebug --console=plain` | BUILD SUCCESSFUL |
 | Release APK | `./gradlew :app:assembleRelease …` (signing props) | BUILD SUCCESSFUL, signed v2 |
-| Backend tests (Node 18+) | `node --test backend/tests/*.test.js` | **35 tests, 35 pass, 0 fail** |
+| Backend tests (Node 18+) | `node --test backend/tests/*.test.js` | **38 tests, 38 pass, 0 fail** |
 | `.gs` syntax check | `node -e 'new (require("vm").Script)(require("fs").readFileSync(process.argv[1],"utf8"))' backend/<file>.gs` | all 8 files parse |
 | APK signature | `apksigner verify --verbose dist/kazipulse-1.0.0-release.apk` | Verifies (v2 scheme) |
 | Release manifest flags | `aapt2 dump xmltree --file AndroidManifest.xml …` | `allowBackup=false`, `fullBackupContent=false`, `usesCleartextTraffic=false`, `dataExtractionRules` present |
@@ -24,8 +24,9 @@ Environment used: JDK 17, Android SDK build-tools 35.0.0, Gradle wrapper
 - `core/FormatAndSecurityTest.kt` — PIN hash vectors cross-checked against the
   Node backend implementation, token SHA-256 vector, ID formats, base64
   float32 vector codec round trips and malformed inputs, `PersonRules`
-  employee-ID and mobile validation, Africa/Nairobi time formatting and Monday
-  week boundaries, money formatting (including `-0.0`), durations.
+  employee-ID and mobile validation (ASCII digits 7–15 only, matching server),
+  Africa/Nairobi time formatting and Monday week boundaries, money formatting
+  (including `-0.0`), durations.
 - `face/FaceMathTest.kt` — similarity transform recovery, identity alignment,
   exact alignment sampling on a synthetic image, bilinear blending, bounds
   clamping, degenerate/malformed cases, L2 normalisation hardening (NaN/∞,
@@ -66,7 +67,14 @@ the real `.gs` files inside Node `vm`:
   public Attendance sheet Date/Time columns match the final event time and
   Master `Events` stores the `timeSource` column.
 - New workers require an employee ID (stored in Master and returned,
-  unique case-insensitively) and valid mobile number, enforced server-side.
+  unique case-insensitively, including within one batch) and valid ASCII-digit
+  mobile number, enforced server-side.
+- Face templates require the worker to exist with recorded `consentAt`
+  (otherwise rejected `CONSENT_REQUIRED`), and the public Attendance rows never
+  contain employee IDs or phone numbers.
+- Existing 11-column Master `Workers` sheets get the `employeeId` header via
+  `migrateWorkspace()` or lazily on the next sync, preserving existing rows and
+  reporting workers that still need employee IDs.
 - Role changes propagate to existing sessions (demoted admin gets
   `user.role = operator` on next sync and loses write power).
 - Payroll rules and edge cases, writing the private Rates and Weekly Pay tabs
@@ -78,7 +86,7 @@ the real `.gs` files inside Node `vm`:
 `dist/kazipulse-1.0.0-release.apk`
 
 - Size: **36,266,481 bytes**
-- SHA-256: `caad9f531dfbce56083ef35c396fa73daad3d770ad2cc5e49dfdeb9d273fee0a`
+- SHA-256: `a61b280585caed6b06853efed6220bd6a10ae32ee6f75285503100e1396d89d0`
 - Package: `com.kazipulse.attendance`, versionName `1.0.0`, versionCode `1`
 - minSdk 26, target/compile SDK 35
 - Native ABIs: `arm64-v8a`, `armeabi-v7a`
@@ -121,7 +129,7 @@ Be explicit about these gaps when reporting status:
   on-device latency, thermal behaviour, memory use and real-world recognition
   rates are **unmeasured**.
 - **The backend has not been deployed and exercised in real Apps Script from
-  this repo.** All 35 tests run against the mock runtime in
+  this repo.** All 38 tests run against the mock runtime in
   `backend/tests/gas_mock.js`, which covers the services the backend uses but
   is not Google's runtime.
 - No instrumented Android UI/screenshot tests are included.

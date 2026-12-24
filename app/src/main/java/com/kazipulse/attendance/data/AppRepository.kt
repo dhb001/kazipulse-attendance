@@ -639,6 +639,11 @@ class AppRepository(private val context: Context) {
     fun saveTemplate(workerId: String, vectors: List<String>, consentGiven: Boolean): String? {
         _ui.value.currentUser ?: return "Not signed in."
         val worker = store.getWorker(workerId) ?: return "Save this person before enrolling their face."
+        if (!PersonRules.validEmployeeId(worker.employeeId) || worker.name.trim().length < 2 ||
+            !PersonRules.validMobile(worker.phone)
+        ) {
+            return "Add a valid employee ID, full name and mobile number before enrolling their face."
+        }
         if (vectors.isEmpty() || vectors.size > 5) return "Face enrollment needs 1 to 5 samples."
         val clean = vectors.map { normalizeVecText(it) ?: return "A face sample was not valid. Please enroll again." }
         val now = Instant.now().toString()

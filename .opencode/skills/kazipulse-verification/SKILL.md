@@ -23,7 +23,7 @@ benchmark.
 
 ```bash
 node --test backend/tests/*.test.js
-# 35 tests expected (all passing)
+# 38 tests expected (all passing)
 for f in backend/*.gs; do
   node -e 'new (require("vm").Script)(require("fs").readFileSync(process.argv[1],"utf8"))' "$f"
 done
@@ -84,7 +84,7 @@ WorkManager merge additions; package `com.kazipulse.attendance`, versionName
 1.0.0, versionCode 1, minSdk 26, target/compile 35.
 
 As of v1.0.0: size 36,266,481 bytes, SHA-256
-`caad9f531dfbce56083ef35c396fa73daad3d770ad2cc5e49dfdeb9d273fee0a`.
+`a61b280585caed6b06853efed6220bd6a10ae32ee6f75285503100e1396d89d0`.
 
 ## 4. Face benchmark (optional, only with LFW + YuNet locally)
 

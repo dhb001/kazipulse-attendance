@@ -234,6 +234,9 @@ class FormatAndSecurityTest {
         assertTrue(PersonRules.validMobile("0712345678"))
         assertTrue(PersonRules.validMobile("+254 712 345 678"))
         assertEquals(12, PersonRules.mobileDigits("+254 712 345 678"))
+        assertEquals(0, PersonRules.mobileDigits("٠١٢٣٤٥٦٧"))
+        assertFalse(PersonRules.validMobile("٠١٢٣٤٥٦٧"))
+        assertFalse(PersonRules.validMobile("１２３４５６７"))
         assertFalse(PersonRules.validMobile(""))
         assertFalse(PersonRules.validMobile("123456")) // too few digits
         assertFalse(PersonRules.validMobile("1234567890123456")) // more than 15 digits

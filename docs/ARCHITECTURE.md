@@ -116,6 +116,10 @@ KaziPulse has two halves that talk over a single JSON endpoint:
   Manual entries always use `"DEVICE"`. A sync that fails with `NETWORK`
   downgrades unsynced `SERVER` events to `DEVICE` so a retry keeps the original
   scan time. The response's canonical `at`/`timeSource` replace local rows.
+- Templates require a worker with a nonblank `consentAt`; the server rejects
+  without consent (`CONSENT_REQUIRED`), including when a worker update in the
+  same sync was rejected. Existing Workers sheets get the `employeeId` header
+  lazily on sync or via `migrateWorkspace()`.
 - The server returns `user` on every sync so role changes and deactivation made
   on another device take effect on this device at the next sync.
 - Rejected items are reported per entity and shown in the UI message bar; event
@@ -128,7 +132,7 @@ KaziPulse has two halves that talk over a single JSON endpoint:
 | `Config.gs` | Constants, sheet/column names, defaults, API version. |
 | `Utils.gs` | Hashing, random IDs, time helpers, text/rate sanitising, settings sanitising, public user mapping, JSON responses/errors. |
 | `Auth.gs` | Username/PIN validation, users, sessions, bootstrap, login, logout, owner-only `upsertUser`, recovery helpers (`setOwnerPin`). |
-| `Setup.gs` | `setup()` creates folder + three spreadsheets, headers, sharing, one-time code, trigger; `rebuildPublicSheet()`, `regenerateSetupCode()`. |
+| `Setup.gs` | `setup()` creates folder + three spreadsheets, headers, sharing, one-time code, trigger; `migrateWorkspace()` upgrades existing Workers header; `rebuildPublicSheet()`, `regenerateSetupCode()`. |
 | `Sync.gs` | `handleSync_`: validated changes, role checks, public-log mirror, voids, settings, response snapshot. |
 | `PayrollCore.gs` | Pure payroll calculation (unit-tested in Node). Rules live only here. |
 | `Payroll.gs` | `handlePayroll_` owner-only report + private payroll sheet writer; `dailyRollup_` trigger. |

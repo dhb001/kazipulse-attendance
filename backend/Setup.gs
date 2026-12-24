@@ -71,6 +71,41 @@ function setup() {
   return result;
 }
 
+/**
+ * Idempotent schema upgrade for existing workspaces. Adds the missing
+ * Workers.employeeId header and reports workers that still need an ID.
+ */
+function migrateWorkspace() {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) throw new Error('KaziPulse is busy. Try again in a moment.');
+  try {
+    var master = openMaster_();
+    var headerAdded = ensureWorkersHeader_(master);
+    var missing = readWorkers_(master)
+      .filter(function (w) { return !String(w.employeeId || '').trim(); })
+      .map(function (w) { return { id: w.id, name: w.name }; });
+    console.log('Workers schema upgraded: headerAdded=' + headerAdded +
+      ', workers needing employee ID=' + missing.length);
+    return { ok: true, headerAdded: headerAdded, workersNeedingEmployeeId: missing };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Ensures the Master Workers tab has its employeeId header (column L). */
+function ensureWorkersHeader_(master) {
+  var sheet = getSheet_(master, KP.MASTER_SHEETS.WORKERS);
+  var lastCol = Math.max(sheet.getLastColumn(), 1);
+  var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(function (v) {
+    return String(v || '');
+  });
+  if (headers.indexOf('employeeId') !== -1) return false;
+  var col = KP.HEADERS.WORKERS.indexOf('employeeId') + 1;
+  sheet.getRange(1, col).setValue('employeeId');
+  styleHeader_(sheet, col);
+  return true;
+}
+
 function rebuildPublicSheet() {
   var lock = LockService.getScriptLock();
   lock.waitLock(30000);

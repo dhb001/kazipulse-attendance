@@ -166,7 +166,7 @@ object PersonRules {
         return clean.isNotEmpty() && clean.length <= EMPLOYEE_ID_MAX
     }
 
-    fun mobileDigits(value: String): Int = value.count { it.isDigit() }
+    fun mobileDigits(value: String): Int = value.count { it in '0'..'9' }
 
     fun validMobile(value: String): Boolean {
         val clean = value.trim()

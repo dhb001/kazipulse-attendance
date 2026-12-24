@@ -27,6 +27,18 @@
    account. Rotate the deployment when you change backend code: Deploy →
    Manage deployments → Edit → Version: New version.
 
+### Upgrading an existing workspace
+
+- Existing Master `Workers` tabs get the `employeeId` column automatically at
+  the next sync (or immediately by running `migrateWorkspace()` from the Apps
+  Script editor). `migrateWorkspace()` also reports workers that still need an
+  employee ID.
+- Workers created before this upgrade have a blank employee ID. Edit each one
+  in the app to add a unique employee ID and valid mobile number before
+  syncing changes or enrolling/updating their face template.
+- Never rerun `setup()` on an existing workspace; it refuses once `MASTER_ID`
+  exists.
+
 Security notes:
 
 - The web app is callable by anyone with the URL, but every action except

@@ -295,6 +295,84 @@ test('KaziPulse backend end-to-end: setup, auth, sync, roles, voids, payroll, pu
     assert.equal(dup.rejected[0].code, 'EMPLOYEE_ID_TAKEN');
   });
 
+  await t.test('same-batch employee IDs are unique and mobile validation accepts ASCII digits only', () => {
+    const res = plain(api('sync', {
+      token: state.ownerToken, eventsAfter: 0, lastSyncAt: '', templatesKnown: {},
+      changes: {
+        workers: [
+          { id: 'wrk_batch001', employeeId: 'EMP-BATCH', name: 'Batch One', phone: '+254700000021', active: false },
+          { id: 'wrk_batch002', employeeId: 'emp-batch', name: 'Batch Two', phone: '+254700000022' },
+          { id: 'wrk_unicode1', employeeId: 'EMP-UNICODE', name: 'Unicode Phone', phone: '٠١٢٣٤٥٦٧' }
+        ]
+      }
+    }));
+    assert.equal(res.ok, true, JSON.stringify(res.error));
+    assert.equal(res.accepted.workers, 1);
+    assert.deepEqual(res.rejected.map((r) => r.code), ['EMPLOYEE_ID_TAKEN', 'INVALID_INPUT']);
+    assert.equal(res.workspace.workers.find((w) => w.id === 'wrk_batch001').employeeId, 'EMP-BATCH');
+  });
+
+  await t.test('face templates require recorded consent and public attendance omits employee IDs', () => {
+    const noConsent = plain(api('sync', {
+      token: state.ownerToken, eventsAfter: 0, lastSyncAt: '', templatesKnown: {},
+      changes: { templates: [{ workerId: 'wrk_casual01', vectors: [b64Vector(21)] }] }
+    }));
+    assert.equal(noConsent.ok, true, JSON.stringify(noConsent.error));
+    assert.equal(noConsent.accepted.templates, 0);
+    assert.equal(noConsent.rejected[0].code, 'CONSENT_REQUIRED');
+    const masterId = env.scriptsNamed('Master').id;
+    assert.ok(!env.rows(masterId, 'FaceTemplates').some((r) => r[0] === 'wrk_casual01'));
+
+    const consented = plain(api('sync', {
+      token: state.ownerToken, eventsAfter: 0, lastSyncAt: '', templatesKnown: {},
+      changes: {
+        workers: [{ id: 'wrk_casual01', employeeId: 'EMP-CAROL', name: 'Carol Mwangi', consentAt: '2026-12-24T00:00:00.000Z' }],
+        templates: [{ workerId: 'wrk_casual01', vectors: [b64Vector(21)] }]
+      }
+    }));
+    assert.equal(consented.ok, true, JSON.stringify(consented.error));
+    assert.equal(consented.accepted.workers, 1);
+    assert.equal(consented.accepted.templates, 1);
+    assert.equal(consented.workspace.workers.find((w) => w.id === 'wrk_casual01').consentAt, '2026-12-24T00:00:00.000Z');
+    assert.ok(env.rows(masterId, 'FaceTemplates').some((r) => r[0] === 'wrk_casual01'));
+    const carolTemplate = consented.templates.find((t) => t.workerId === 'wrk_casual01');
+    assert.ok(carolTemplate);
+    state.carolTemplateUpdatedAt = carolTemplate.updatedAt;
+
+    const publicRows = env.rows(env.scriptsNamed('Public Attendance').id, 'Attendance');
+    const flat = JSON.stringify(publicRows);
+    assert.ok(!flat.includes('EMP-'));
+    assert.ok(!flat.includes('+2547000000'));
+  });
+
+  await t.test('existing Workers sheets get the employeeId column and report workers needing IDs', () => {
+    const master = env.scriptsNamed('Master');
+    const sheet = master.getSheetByName('Workers');
+    const originalRows = sheet.getRange(1, 1, sheet.getLastRow(), sheet.getLastColumn()).getValues();
+    sheet.rows.forEach((r) => { r.length = 11; });
+
+    const migrated = env.ctx.migrateWorkspace();
+    assert.equal(migrated.ok, true);
+    assert.equal(migrated.headerAdded, true);
+    assert.ok(migrated.workersNeedingEmployeeId.some((w) => w.id === 'wrk_alice001'));
+    assert.equal(env.rows(master.id, 'Workers')[0][11], 'employeeId');
+
+    const second = env.ctx.migrateWorkspace();
+    assert.equal(second.headerAdded, false);
+    assert.ok(second.workersNeedingEmployeeId.some((w) => w.id === 'wrk_alice001'));
+
+    // A normal sync lazily repairs the header too.
+    sheet.getRange(1, 12).setValue('');
+    sheet.rows.forEach((r) => { if (r.length === 12 && r[11] === '') r.length = 11; });
+    const synced = plain(api('sync', { token: state.ownerToken, eventsAfter: 0, lastSyncAt: '', templatesKnown: {}, changes: {} }));
+    assert.equal(synced.ok, true, JSON.stringify(synced.error));
+    assert.equal(env.rows(master.id, 'Workers')[0][11], 'employeeId');
+
+    // Restore the original rows for later tests.
+    sheet.clear();
+    sheet.getRange(1, 1, originalRows.length, originalRows[0].length).setValues(originalRows);
+  });
+
   await t.test('owner manages team: validation, duplicate username, last-owner protection, PIN reset revokes sessions', () => {
     const noAuth = api('upsertUser', { token: state.ownerToken, user: { name: 'No Pin', username: 'nopin', role: 'admin', active: true } });
     assert.equal(noAuth.error.code, 'INVALID_PIN');
@@ -462,7 +540,7 @@ test('KaziPulse backend end-to-end: setup, auth, sync, roles, voids, payroll, pu
     assert.ok(ev.voidedAt);
 
     // Incremental sync by owner receives the voided event even though its seq is old, plus new events.
-    const inc = plain(api('sync', { token: state.ownerToken, eventsAfter: state.cursorAfterOperator, lastSyncAt: beforeVoidTime, templatesKnown: { wrk_alice001: state.templateUpdatedAt }, changes: {} }));
+    const inc = plain(api('sync', { token: state.ownerToken, eventsAfter: state.cursorAfterOperator, lastSyncAt: beforeVoidTime, templatesKnown: { wrk_alice001: state.templateUpdatedAt, wrk_casual01: state.carolTemplateUpdatedAt }, changes: {} }));
     const ids = inc.workspace.events.map((e) => e.id);
     assert.deepEqual(ids.sort(), ['evt_alice_open_1', 'evt_carol_manual1']);
     assert.equal(inc.workspace.events.find((e) => e.id === 'evt_alice_open_1').voided, true);

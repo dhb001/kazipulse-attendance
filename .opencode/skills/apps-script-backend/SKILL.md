@@ -61,7 +61,7 @@ PINs are exactly six digits.
 
 ## Testing and deployment
 
-- Node 18+, no install step: `node --test backend/tests/*.test.js` (35 tests).
+- Node 18+, no install step: `node --test backend/tests/*.test.js` (38 tests).
   `backend/tests/gas_mock.js` emulates SpreadsheetApp, CacheService,
   LockService, PropertiesService, DriveApp, Utilities, ContentService, triggers
   and a controllable `Date` (`env.clock.set/advance`). New `.gs` files are

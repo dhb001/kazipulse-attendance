@@ -28,7 +28,10 @@ pay rates. This document states what is implemented, and what is not.
   not include employee IDs or phone numbers. Trade, notes, site assignment,
   rates and enrollment are optional.
 - **Consent.** Face enrollment requires a recorded consent confirmation in the
-  app before the first template is saved (`consentAt` on the worker).
+  app before the first template is saved (`consentAt` on the worker), and the
+  Apps Script backend rejects templates (`CONSENT_REQUIRED`) when the worker
+  has no recorded `consentAt`. Enrollment also requires a valid employee ID,
+  full name and mobile number.
 - **No trackers.** No analytics, crash reporters, ad SDKs or remote fonts. Network
   calls go only to the configured Apps Script URL.
 - **Backup exclusion.** Release build sets `allowBackup=false`,
