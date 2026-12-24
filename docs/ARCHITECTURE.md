@@ -46,11 +46,11 @@ KaziPulse has two halves that talk over a single JSON endpoint:
 | Path | Responsibility |
 | --- | --- |
 | `core/Models.kt` | Immutable models: roles and capability flags, `AppUi`, workspace/payroll settings, `Site`, `Worker`, `FaceTemplate`, `AttendanceEvent`, payroll report, `LogOutcome`. |
-| `core/Format.kt` | PIN hashing (`PinHasher`, 4,000 SHA-256 rounds over `salt:pin`, matches backend), IDs, base64 float32 vector codec, `TimeFmt` (Africa/Nairobi ISO week Monday–Sunday), `Money`, durations. |
+| `core/Format.kt` | PIN hashing (`PinHasher`, 4,000 SHA-256 rounds over `salt:pin`, matches backend), IDs, base64 float32 vector codec, `PersonRules` (required employee ID/mobile validation), `TimeFmt` (Africa/Nairobi ISO week Monday–Sunday), `Money`, durations. |
 | `data/ApiClient.kt` | `HttpURLConnection` JSON POST, URL normalisation, timeouts (15 s connect / 30 s read), redirect handling, friendly error codes. |
 | `data/SecureStore.kt` | AES-256-GCM via AndroidKeyStore around the persisted auth blob (`kazipulse_secure`). |
 | `data/Dto.kt` | JSON ↔ models for every API payload. Owner-only fields are omitted from uploads for non-owners and parsed only when present. |
-| `data/LocalStore.kt` | SQLite (`kazipulse.db`, v1). Dirty flags / `synced` flags make the outbox durable. Snapshot application uses content fingerprints so a local edit made during an in-flight sync is preserved. |
+| `data/LocalStore.kt` | SQLite (`kazipulse.db`, v3; v2 adds `workers.employee_id`, v3 adds `events.time_source`). Dirty flags / `synced` flags make the outbox durable. Snapshot application uses content fingerprints so a local edit made during an in-flight sync is preserved. |
 | `data/AppRepository.kt` | Single state holder (`StateFlow<AppUi>`): bootstrap/sign-in/unlock, session epochs, sync, payroll, local mutations, in-flight event tracking. |
 | `face/FaceMath.kt` | 5-point similarity alignment to the ArcFace 112×112 template, bilinear sampling, mirror batch, L2 normalisation, flip averaging, cosine, quality gate. |
 | `face/FaceMatcher.kt` | Per-site eligible template index, sample-wise max cosine, margin and borderline confirm session, enrollment consistency checks. |
@@ -109,6 +109,13 @@ KaziPulse has two halves that talk over a single JSON endpoint:
 - Events are append-only and idempotent by id. Voids are queued optimistically
   and rolled back if the server rejects them. Cursor + `lastSyncAt` drive
   incremental pulls; an invalid cursor triggers a 21-day reset.
+- Online FACE events are marked `timeSource = "SERVER"` when auto-sync is on
+  and Android reports validated internet; the server ignores device `at` and
+  stamps its receipt time. Offline scans (or auto-sync off) use `"DEVICE"` and
+  keep the phone timestamp, validated against 2020-01-01..server now + 24 h.
+  Manual entries always use `"DEVICE"`. A sync that fails with `NETWORK`
+  downgrades unsynced `SERVER` events to `DEVICE` so a retry keeps the original
+  scan time. The response's canonical `at`/`timeSource` replace local rows.
 - The server returns `user` on every sync so role changes and deactivation made
   on another device take effect on this device at the next sync.
 - Rejected items are reported per entity and shown in the UI message bar; event

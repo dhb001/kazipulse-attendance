@@ -152,10 +152,11 @@ class DtoTest {
     @Test
     fun parseWorker_readsPayOnlyWhenIncludePayIsTrue() {
         val raw = JSONObject(
-            """{"id":"w_1","name":"Peter Mwangi","phone":"0712345678","trade":"Plumber","dailyRate":1500.5,"overtimeRate":null,"active":true,"siteIds":["s1","","s2"],"consentAt":"2026-12-01T10:00:00Z","notes":"Gate team","updatedAt":"2026-12-24T00:00:00Z"}"""
+            """{"id":"w_1","employeeId":"EMP-001","name":"Peter Mwangi","phone":"0712345678","trade":"Plumber","dailyRate":1500.5,"overtimeRate":null,"active":true,"siteIds":["s1","","s2"],"consentAt":"2026-12-01T10:00:00Z","notes":"Gate team","updatedAt":"2026-12-24T00:00:00Z"}"""
         )
         val ownerView = Dto.parseWorker(raw, includePay = true)
         assertEquals("w_1", ownerView.id)
+        assertEquals("EMP-001", ownerView.employeeId)
         assertEquals("Peter Mwangi", ownerView.name)
         assertEquals("0712345678", ownerView.phone)
         assertEquals("Plumber", ownerView.trade)
@@ -170,6 +171,7 @@ class DtoTest {
         val staffView = Dto.parseWorker(raw, includePay = false)
         assertNull(staffView.dailyRate)
         assertNull(staffView.overtimeRate)
+        assertEquals(ownerView.employeeId, staffView.employeeId)
         assertEquals(ownerView.name, staffView.name)
         assertEquals(ownerView.siteIds, staffView.siteIds)
     }
@@ -177,10 +179,11 @@ class DtoTest {
     @Test
     fun workerJson_omitsPayForNonOwners() {
         val w = Worker(
-            id = "w_1", name = "Peter", phone = "0700", trade = "Mason",
+            id = "w_1", employeeId = "EMP-001", name = "Peter", phone = "0700123456", trade = "Mason",
             dailyRate = 1200.0, overtimeRate = 300.0, active = true, siteIds = listOf("s1"), consentAt = "", notes = ""
         )
         val ownerJson = Dto.workerJson(w, includePay = true)
+        assertEquals("EMP-001", ownerJson.getString("employeeId"))
         assertEquals(1200.0, ownerJson.getDouble("dailyRate"), 0.0)
         assertEquals(300.0, ownerJson.getDouble("overtimeRate"), 0.0)
         assertTrue(ownerJson.getJSONArray("siteIds").length() == 1)
@@ -189,6 +192,7 @@ class DtoTest {
         assertFalse(staffJson.has("dailyRate"))
         assertFalse(staffJson.has("overtimeRate"))
         assertEquals("Peter", staffJson.getString("name"))
+        assertEquals("EMP-001", staffJson.getString("employeeId"))
     }
 
     @Test
@@ -239,21 +243,27 @@ class DtoTest {
             id = "11111111-2222-3333-4444-555555555555",
             workerId = "w_1", workerName = "Peter", trade = "Plumber",
             siteId = "s_1", siteName = "Westlands", type = "IN", at = 1798065000000L,
-            method = "FACE", operatorId = "u_1", operatorName = "Jane", deviceId = "dev_x",
+            timeSource = "SERVER", method = "FACE",
+            operatorId = "u_1", operatorName = "Jane", deviceId = "dev_x",
             note = "", synced = false, voided = false, voidPending = false, voidReason = "", syncError = null
         )
         val json = Dto.eventUploadJson(e)
         val keys = json.keys().asSequence().toSet()
-        assertEquals(setOf("id", "workerId", "siteId", "type", "at", "method", "note"), keys)
+        assertEquals(setOf("id", "workerId", "siteId", "type", "at", "timeSource", "method", "note"), keys)
         assertEquals(1798065000000L, json.getLong("at"))
+        assertEquals("SERVER", json.getString("timeSource"))
         assertEquals("IN", json.getString("type"))
         assertEquals("FACE", json.getString("method"))
+
+        // Manual entries keep their chosen device timestamp, never server-stamped.
+        val manual = Dto.eventUploadJson(e.copy(method = "MANUAL"))
+        assertEquals("DEVICE", manual.getString("timeSource"))
     }
 
     @Test
     fun parseEvent_readsServerRowShapeAndDefaultsSyncFlags() {
         val raw = JSONObject(
-            """{"id":"evt-1","seq":12,"workerId":"w_1","workerName":"Peter Mwangi","trade":"Plumber","siteId":"s_1","siteName":"Westlands","type":"OUT","at":1798065000000,"method":"MANUAL","operatorId":"u_2","operatorName":"Jane Admin","deviceId":"dev_abc","note":"Phone failed","voided":true,"voidedBy":"Owner","voidedAt":"2026-12-24T02:00:00Z","voidReason":"Wrong person","createdAt":"2026-12-24T02:00:00Z"}"""
+            """{"id":"evt-1","seq":12,"workerId":"w_1","workerName":"Peter Mwangi","trade":"Plumber","siteId":"s_1","siteName":"Westlands","type":"OUT","at":1798065000000,"timeSource":"SERVER","method":"MANUAL","operatorId":"u_2","operatorName":"Jane Admin","deviceId":"dev_abc","note":"Phone failed","voided":true,"voidedBy":"Owner","voidedAt":"2026-12-24T02:00:00Z","voidReason":"Wrong person","createdAt":"2026-12-24T02:00:00Z"}"""
         )
         val e = Dto.parseEvent(raw)
         assertEquals("evt-1", e.id)
@@ -262,6 +272,7 @@ class DtoTest {
         assertEquals("Plumber", e.trade)
         assertEquals("OUT", e.type)
         assertEquals(1798065000000L, e.at)
+        assertEquals("SERVER", e.timeSource)
         assertEquals("MANUAL", e.method)
         assertEquals("Jane Admin", e.operatorName)
         assertEquals("Phone failed", e.note)
@@ -278,10 +289,15 @@ class DtoTest {
         val e = Dto.parseEvent(JSONObject("""{"id":"x","workerId":"w","siteId":"s","at":"123"}"""))
         assertEquals("IN", e.type)
         assertEquals(123L, e.at) // string numbers accepted
+        assertEquals("DEVICE", e.timeSource)
         assertEquals("FACE", e.method)
         assertTrue(e.synced)
         assertFalse(e.voided)
         assertFalse(e.isPending)
+        assertEquals(
+            "DEVICE",
+            Dto.parseEvent(JSONObject("""{"id":"x","workerId":"w","siteId":"s","at":1,"timeSource":"OTHER"}""")).timeSource
+        )
         assertTrue(Dto.parseEvents(null).isEmpty())
     }
 

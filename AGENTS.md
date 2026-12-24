@@ -18,6 +18,9 @@ working in this repository. Read it before changing anything.
   settings, manual entries, voids; no pay/team/payroll settings), **Operator**
   (clock, add/edit/enroll people; cannot archive, change settings, void synced
   entries, add manual entries, or see pay).
+- New employee registration requires a unique **employee ID**, full name and
+  mobile number; trade, notes, site assignment, rates and face enrollment are
+  optional. The backend validates the required fields and uniqueness.
 - Weekly pay = daily rate × paid days + overtime, computed server-side in
   `backend/PayrollCore.gs`, Monday–Sunday, Africa/Nairobi.
 
@@ -73,9 +76,9 @@ app/src/main/java/com/kazipulse/attendance/
   KaziPulseApplication.kt (DI-lite wiring, auto-lock after 2 min background)
   MainActivity.kt
 app/src/main/assets/mobilefacenet.tflite   (5,233,396 bytes, sha256 d8ba40c0…443b)
-app/src/test/java/…                        JVM unit tests (85 tests)
+app/src/test/java/…                        JVM unit tests (86 tests)
 backend/      Apps Script sources (Config, Utils, Auth, Setup, Sync, PayrollCore, Payroll, Code)
-backend/tests gas_mock.js + node:test suites (33 tests)
+backend/tests gas_mock.js + node:test suites (35 tests)
 tools/        face_benchmark.py
 docs/         architecture, API, payroll, setup, security, UX, testing, AI accuracy, third-party notices, benchmark JSON
 .opencode/    OpenCode config assets: skills (8 imported + 4 project), agents, rules
@@ -89,7 +92,7 @@ export JAVA_HOME=$HOME/tools/jdk-17
 export ANDROID_HOME=$HOME/Android/Sdk
 export PATH=$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH
 
-# Kotlin unit tests (85) + compile
+# Kotlin unit tests (86) + compile
 ./gradlew :app:testDebugUnitTest --console=plain
 ./gradlew :app:assembleDebug --console=plain
 
@@ -131,7 +134,7 @@ requires Kotlin 2.4+; do not downgrade.
 
 ## Definition of done
 
-- [ ] `node --test backend/tests/*.test.js` passes (33 tests) if backend touched
+- [ ] `node --test backend/tests/*.test.js` passes (35 tests) if backend touched
 - [ ] `./gradlew :app:testDebugUnitTest` passes if Kotlin touched
 - [ ] `./gradlew :app:compileDebugKotlin` (or `assembleDebug`) succeeds
 - [ ] Docs updated for any contract/behaviour change

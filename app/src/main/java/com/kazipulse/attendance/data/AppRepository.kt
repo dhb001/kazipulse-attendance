@@ -1,6 +1,8 @@
 package com.kazipulse.attendance.data
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import com.kazipulse.attendance.core.AttendanceEvent
 import com.kazipulse.attendance.data.Dto.boolOr
@@ -13,6 +15,7 @@ import com.kazipulse.attendance.core.LogOutcome
 import com.kazipulse.attendance.core.MessageKind
 import com.kazipulse.attendance.core.Org
 import com.kazipulse.attendance.core.PayrollSettings
+import com.kazipulse.attendance.core.PersonRules
 import com.kazipulse.attendance.core.PinHasher
 import com.kazipulse.attendance.core.Role
 import com.kazipulse.attendance.core.Site
@@ -105,6 +108,18 @@ class AppRepository(private val context: Context) {
     }
 
     private fun deviceName(): String = "Android ${Build.MANUFACTURER} ${Build.MODEL}".trim().take(60)
+
+    /** True when the phone currently has validated internet access. */
+    private fun hasValidatedInternet(): Boolean = try {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        val network = cm?.activeNetwork
+        val caps = if (network != null) cm.getNetworkCapabilities(network) else null
+        caps != null &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    } catch (e: Exception) {
+        false
+    }
 
     private fun friendly(failure: ApiResult.Failure): String = when (failure.code) {
         "NETWORK" -> "Can't reach the server. Check the internet connection and that the web app URL is deployed to \"Anyone\"."
@@ -562,8 +577,20 @@ class AppRepository(private val context: Context) {
         val user = _ui.value.currentUser ?: return "Not signed in."
         val cleanName = input.name.trim()
         if (cleanName.length < 2) return "Enter the person's name (at least 2 characters)."
+        val cleanEmployeeId = input.employeeId.trim()
+        if (!PersonRules.validEmployeeId(cleanEmployeeId)) {
+            return "Enter the employee ID (up to ${PersonRules.EMPLOYEE_ID_MAX} characters)."
+        }
+        val cleanPhone = input.phone.trim()
+        if (!PersonRules.validMobile(cleanPhone)) {
+            return "Enter a mobile number (${PersonRules.PHONE_MIN_DIGITS} to ${PersonRules.PHONE_MAX_DIGITS} digits)."
+        }
         val existing = input.id.takeIf { it.isNotBlank() }?.let { store.getWorker(it) }
         val isNew = existing == null
+        val duplicateId = store.getWorkers().any {
+            it.id != input.id && it.employeeId.trim().equals(cleanEmployeeId, ignoreCase = true)
+        }
+        if (duplicateId) return "That employee ID is already used by another employee."
         if (!isNew && !input.active && !user.role.canArchiveWorkers) return "Only an owner or admin can archive people."
         val canSetPay = user.role == Role.OWNER
         val daily = if (canSetPay) input.dailyRate else existing?.dailyRate
@@ -579,8 +606,9 @@ class AppRepository(private val context: Context) {
         val consentAt = existing?.consentAt?.takeIf { it.isNotBlank() } ?: input.consentAt
         val worker = Worker(
             id = input.id.ifBlank { Ids.newId("wrk") },
+            employeeId = cleanEmployeeId,
             name = cleanName.take(80),
-            phone = input.phone.trim().take(40),
+            phone = cleanPhone,
             trade = input.trade.trim().take(60),
             dailyRate = daily?.let { round2(it) },
             overtimeRate = overtime?.let { round2(it) },
@@ -638,6 +666,7 @@ class AppRepository(private val context: Context) {
             if (!worker.active) return null
             if (!site.active) return null
             val now = System.currentTimeMillis()
+            val useServerTime = state.workspaceSettings.autoSync && hasValidatedInternet()
             val last = recentScans[workerId]
             if (last != null && now - last < COOLDOWN_MS) {
                 return LogOutcome.Cooldown(worker.name, ((COOLDOWN_MS - (now - last)) / 1000 + 1).toInt())
@@ -662,6 +691,7 @@ class AppRepository(private val context: Context) {
                 siteName = site.name,
                 type = type,
                 at = now,
+                timeSource = if (useServerTime) "SERVER" else "DEVICE",
                 method = "FACE",
                 operatorId = user.userId,
                 operatorName = user.name,
@@ -997,6 +1027,10 @@ class AppRepository(private val context: Context) {
                 when (val res = ApiClient.post(url, payload)) {
                     is ApiResult.Failure -> {
                         if (!isCurrentSession(epoch, user.userId, url)) return@withContext
+                        if (res.code == "NETWORK") {
+                            // The upload did not reach the server, so keep the scan's device time.
+                            store.downgradeServerTimedEvents(sentEventIds)
+                        }
                         if (isAuthCode(res.code)) {
                             handleAuthFailure(user.userId, res.code, res.message)
                         } else {

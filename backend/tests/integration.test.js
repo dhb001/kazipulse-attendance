@@ -133,9 +133,9 @@ test('KaziPulse backend end-to-end: setup, auth, sync, roles, voids, payroll, pu
           { id: 'site_karen001', name: 'Karen Ridge', address: 'Karen', active: true }
         ],
         workers: [
-          { id: 'wrk_alice001', name: 'Alice Wanjiku', phone: '+254700000001', trade: 'Plumber', dailyRate: 1000, overtimeRate: null, active: true, siteIds: ['site_riverside1', 'site_thikaroad1'], consentAt: '2026-01-01T08:00:00.000Z', notes: '' },
-          { id: 'wrk_brian001', name: 'Brian Otieno', phone: '+254700000002', trade: 'Electrician', dailyRate: 1500, overtimeRate: 300, active: true, siteIds: ['site_thikaroad1'], consentAt: '2026-01-01T08:00:00.000Z', notes: '' },
-          { id: 'wrk_casual01', name: 'Carol Mwangi', phone: '', trade: 'General labour', dailyRate: null, overtimeRate: null, active: true, siteIds: ['site_riverside1'], consentAt: '', notes: '' }
+          { id: 'wrk_alice001', employeeId: 'EMP-ALICE', name: 'Alice Wanjiku', phone: '+254700000001', trade: 'Plumber', dailyRate: 1000, overtimeRate: null, active: true, siteIds: ['site_riverside1', 'site_thikaroad1'], consentAt: '2026-01-01T08:00:00.000Z', notes: '' },
+          { id: 'wrk_brian001', employeeId: 'EMP-BRIAN', name: 'Brian Otieno', phone: '+254700000002', trade: 'Electrician', dailyRate: 1500, overtimeRate: 300, active: true, siteIds: ['site_thikaroad1'], consentAt: '2026-01-01T08:00:00.000Z', notes: '' },
+          { id: 'wrk_casual01', employeeId: 'EMP-CAROL', name: 'Carol Mwangi', phone: '+254700000003', trade: 'General labour', dailyRate: null, overtimeRate: null, active: true, siteIds: ['site_riverside1'], consentAt: '', notes: '' }
         ],
         templates: [{ workerId: 'wrk_alice001', vectors: vecA }],
         events: [
@@ -172,6 +172,8 @@ test('KaziPulse backend end-to-end: setup, auth, sync, roles, voids, payroll, pu
     assert.equal(w.workers.find((x) => x.id === 'wrk_alice001').dailyRate, 1000);
     assert.equal(w.workers.find((x) => x.id === 'wrk_brian001').overtimeRate, 300);
     assert.equal(w.workers.find((x) => x.id === 'wrk_casual01').dailyRate, null);
+    assert.equal(w.workers.find((x) => x.id === 'wrk_alice001').employeeId, 'EMP-ALICE');
+    assert.equal(w.workers.find((x) => x.id === 'wrk_casual01').employeeId, 'EMP-CAROL');
     assert.deepEqual(w.payrollSettings, { payrollEnabled: true, standardDailyMinutes: 480, overtimeMultiplier: 1.5, weekStart: 'monday' });
     assert.equal(w.users.length, 1);
     assert.equal(w.templatesMeta.wrk_alice001, res.templates[0].updatedAt);
@@ -202,6 +204,10 @@ test('KaziPulse backend end-to-end: setup, auth, sync, roles, voids, payroll, pu
     const tplRows = env.rows(env.scriptsNamed('Master').id, 'FaceTemplates');
     assert.equal(tplRows[1][2], 3);
     assert.equal(tplRows[1][3].split('\n').length, 3);
+    // Master Workers sheet stores the employee ID column.
+    const workerRows = env.rows(env.scriptsNamed('Master').id, 'Workers');
+    assert.equal(workerRows[0][11], 'employeeId');
+    assert.equal(workerRows.find((r) => r[0] === 'wrk_alice001')[11], 'EMP-ALICE');
   });
 
   await t.test('incremental sync returns no events when nothing changed; duplicate events are idempotent', () => {
@@ -234,7 +240,7 @@ test('KaziPulse backend end-to-end: setup, auth, sync, roles, voids, payroll, pu
       token: state.ownerToken, eventsAfter: 4, lastSyncAt: quiet.serverTime, templatesKnown: { wrk_alice001: known },
       changes: {
         sites: [{ id: 'site_newvalid1', name: 'New Site', active: true }, { id: 'bad', name: 'X' }],
-        workers: [{ id: 'wrk_bad00001', name: 'X' }, { id: 'wrk_newvalid1', name: 'Valid Worker', siteIds: ['site_missing01'], dailyRate: -5 }],
+        workers: [{ id: 'wrk_bad00001', name: 'X' }, { id: 'wrk_newvalid1', employeeId: 'EMP-NEWVALID', phone: '+254700000014', name: 'Valid Worker', siteIds: ['site_missing01'], dailyRate: -5 }],
         templates: [{ workerId: 'wrk_alice001', vectors: ['not-base64'] }, { workerId: 'wrk_missing01', vectors: [b64Vector(9)] }],
         events: [{ id: 'evt_bad_worker1', workerId: 'wrk_missing01', siteId: 'site_newvalid1', type: 'IN', at: env.clock.now() }]
       }
@@ -253,6 +259,40 @@ test('KaziPulse backend end-to-end: setup, auth, sync, roles, voids, payroll, pu
       changes: { templates: [{ workerId: 'wrk_alice001', vectors: [zeroVec] }] }
     }));
     assert.equal(badVec.rejected[0].code, 'INVALID_TEMPLATE');
+  });
+
+  await t.test('new workers require unique employee ID and valid mobile number; employee ID is stored and returned', () => {
+    const res = plain(api('sync', {
+      token: state.ownerToken, eventsAfter: state.ownerCursor, lastSyncAt: state.ownerServerTime, templatesKnown: {},
+      changes: {
+        workers: [
+          { id: 'wrk_noid0001', name: 'No Employee Id', phone: '+254700000011' },
+          { id: 'wrk_nophone1', name: 'No Mobile', employeeId: 'EMP-NOPHONE' },
+          { id: 'wrk_badphone1', name: 'Bad Mobile', employeeId: 'EMP-BADPHONE', phone: '12345' },
+          { id: 'wrk_dup00001', name: 'Duplicate Id', employeeId: 'emp-alice', phone: '+254700000012' },
+          { id: 'wrk_reqfield1', name: 'Required Fields', employeeId: 'EMP-100', phone: '+254 700 000 100', active: false }
+        ]
+      }
+    }));
+    assert.equal(res.ok, true, JSON.stringify(res.error));
+    assert.equal(res.accepted.workers, 1);
+    assert.equal(res.rejected.length, 4);
+    assert.deepEqual(res.rejected.map((r) => r.code), ['INVALID_INPUT', 'INVALID_INPUT', 'INVALID_INPUT', 'EMPLOYEE_ID_TAKEN']);
+    const created = res.workspace.workers.find((x) => x.id === 'wrk_reqfield1');
+    assert.equal(created.employeeId, 'EMP-100');
+    assert.equal(created.phone, '+254 700 000 100');
+    assert.equal(created.active, false);
+
+    const masterWorkers = env.rows(env.scriptsNamed('Master').id, 'Workers');
+    assert.equal(masterWorkers[0][11], 'employeeId');
+    assert.equal(masterWorkers.find((r) => r[0] === 'wrk_reqfield1')[11], 'EMP-100');
+
+    const dup = plain(api('sync', {
+      token: state.ownerToken, eventsAfter: state.ownerCursor, lastSyncAt: res.serverTime, templatesKnown: {},
+      changes: { workers: [{ id: 'wrk_dup00002', name: 'Another Dup', employeeId: 'emp-100', phone: '+254700000013' }] }
+    }));
+    assert.equal(dup.accepted.workers, 0);
+    assert.equal(dup.rejected[0].code, 'EMPLOYEE_ID_TAKEN');
   });
 
   await t.test('owner manages team: validation, duplicate username, last-owner protection, PIN reset revokes sessions', () => {
@@ -560,6 +600,58 @@ test('KaziPulse backend end-to-end: setup, auth, sync, roles, voids, payroll, pu
     assert.ok(!('dailyRate' in res.workspace.workers.find((w) => w.id === 'wrk_brian001')));
     // Restore for any later checks (none depend on admin privileges).
     api('upsertUser', { token: state.ownerToken, user: { id: state.admin.id, name: state.admin.name, username: state.admin.username, role: 'admin', active: true } });
+  });
+
+  await t.test('online events are stamped with server time; offline and manual events keep device time', () => {
+    env.clock.advance(5 * MIN);
+    const stampedAt = env.clock.now();
+    const offlineAt = stampedAt - 12 * MIN;
+    const manualAt = stampedAt - 4 * MIN;
+    const res = plain(api('sync', {
+      token: state.ownerToken, eventsAfter: 0, lastSyncAt: state.ownerServerTime, templatesKnown: {},
+      changes: {
+        events: [
+          // Online: the device's clock value is deliberately wrong and must be ignored.
+          { id: 'evt_online_time1', workerId: 'wrk_brian001', siteId: 'site_thikaroad1', type: 'OUT', at: 1000, timeSource: 'SERVER', method: 'FACE', note: 'online scan' },
+          { id: 'evt_offline_time1', workerId: 'wrk_brian001', siteId: 'site_thikaroad1', type: 'OUT', at: offlineAt, timeSource: 'DEVICE', method: 'FACE', note: 'offline scan' },
+          // Manual entries never use a server stamp even if a client claims SERVER.
+          { id: 'evt_manual_time1', workerId: 'wrk_alice001', siteId: 'site_riverside1', type: 'IN', at: manualAt, timeSource: 'SERVER', method: 'MANUAL', note: 'manual entry' }
+        ]
+      }
+    }));
+    assert.equal(res.ok, true, JSON.stringify(res.error));
+    assert.equal(res.accepted.events, 3);
+    const events = res.workspace.events;
+    const online = events.find((e) => e.id === 'evt_online_time1');
+    const offline = events.find((e) => e.id === 'evt_offline_time1');
+    const manual = events.find((e) => e.id === 'evt_manual_time1');
+    assert.equal(online.at, stampedAt);
+    assert.equal(online.timeSource, 'SERVER');
+    assert.equal(offline.at, offlineAt);
+    assert.equal(offline.timeSource, 'DEVICE');
+    assert.equal(manual.at, manualAt);
+    assert.equal(manual.timeSource, 'DEVICE');
+
+    // The public Attendance row uses the final (server) event time in Nairobi.
+    const pub = env.rows(env.scriptsNamed('Public Attendance').id, 'Attendance');
+    const localTime = (ms) => new Date(ms + 180 * MIN).toISOString().slice(11, 16);
+    const pubOnline = pub.find((r) => r[9] === 'evt_online_time1');
+    const pubOffline = pub.find((r) => r[9] === 'evt_offline_time1');
+    assert.equal(pubOnline[0], localDate(stampedAt));
+    assert.equal(pubOnline[1], localTime(stampedAt));
+    assert.equal(pubOffline[0], localDate(offlineAt));
+    assert.equal(pubOffline[1], localTime(offlineAt));
+
+    // Master Events persists the source in column 20 (appended without shifting existing columns).
+    const eventRows = env.rows(env.scriptsNamed('Master').id, 'Events');
+    assert.equal(eventRows[0].length, 20);
+    assert.equal(eventRows[0][19], 'timeSource');
+    const onlineRow = eventRows.find((r) => r[1] === 'evt_online_time1');
+    assert.equal(onlineRow[8], stampedAt);
+    assert.equal(onlineRow[19], 'SERVER');
+    const offlineRow = eventRows.find((r) => r[1] === 'evt_offline_time1');
+    assert.equal(offlineRow[8], offlineAt);
+    assert.equal(offlineRow[19], 'DEVICE');
   });
 
   await t.test('rebuildPublicSheet reconstructs the public log; setOwnerPin rotates PIN and signs sessions out', () => {

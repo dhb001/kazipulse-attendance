@@ -47,9 +47,9 @@ repository never invent numbers, capabilities or deployment status.
 | TAR / FAR @ 0.50 (default) | 98.52% / 0.034% | same |
 | TAR / FAR @ 0.55 | 97.22% / 0.008% | same |
 | Centre-crop LOO 1:N (why alignment matters) | 95.93% | same |
-| JVM unit tests | 85 tests, 0 failures | `docs/TESTING.md` |
-| Backend Node tests | 33 tests, all passing | `docs/TESTING.md` |
-| Release APK | `dist/kazipulse-1.0.0-release.apk`, 36,266,481 bytes, SHA-256 `520a6558072ed37e5e9b6c0078e8d4f9eefa5138f8e8cfc79895aafc520137fd` | repo artifact |
+| JVM unit tests | 86 tests, 0 failures | `docs/TESTING.md` |
+| Backend Node tests | 35 tests, all passing | `docs/TESTING.md` |
+| Release APK | `dist/kazipulse-1.0.0-release.apk`, 36,266,481 bytes, SHA-256 `caad9f531dfbce56083ef35c396fa73daad3d770ad2cc5e49dfdeb9d273fee0a` | repo artifact |
 
 If you change tests, thresholds, model or code, re-run the checks and update
 these documents; do not copy stale numbers blindly.

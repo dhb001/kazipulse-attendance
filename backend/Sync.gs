@@ -69,7 +69,8 @@ function eventToMasterRow_(ev) {
   return [
     ev.seq, ev.id, ev.workerId, ev.workerName, ev.trade, ev.siteId, ev.siteName,
     ev.type, ev.at, ev.method, ev.operatorId, ev.operatorName, ev.deviceId, ev.note,
-    ev.voided === true, ev.voidedBy || '', ev.voidedAt || '', ev.voidReason || '', ev.createdAt || ''
+    ev.voided === true, ev.voidedBy || '', ev.voidedAt || '', ev.voidReason || '', ev.createdAt || '',
+    ev.timeSource === 'SERVER' ? 'SERVER' : 'DEVICE'
   ];
 }
 
@@ -104,11 +105,32 @@ function parseRate_(value, label) {
   return Math.round(n * 100) / 100;
 }
 
-function normalizeWorkerInput_(raw, existing, sitesById, isOwner) {
+function normalizeWorkerInput_(raw, existing, sitesById, isOwner, workers) {
   if (!raw || typeof raw !== 'object') throw apiError_('INVALID_INPUT', 'Invalid worker.');
   var id = cleanId_(raw.id, 'worker id');
   var name = sanitizeText_(raw.name, 80);
   if (name.length < 2) throw apiError_('INVALID_INPUT', 'Worker name is required.');
+
+  var employeeIdRaw = raw.employeeId !== undefined ? raw.employeeId : (existing ? (existing.employeeId || '') : '');
+  var employeeId = sanitizeText_(employeeIdRaw, 200);
+  if (employeeId.length === 0) throw apiError_('INVALID_INPUT', 'Employee ID is required.');
+  if (employeeId.length > 40) throw apiError_('INVALID_INPUT', 'Employee ID must be 40 characters or fewer.');
+  var employeeList = workers || [];
+  for (var wi = 0; wi < employeeList.length; wi++) {
+    var other = employeeList[wi];
+    if (!other || other.id === id) continue;
+    if (String(other.employeeId || '').trim().toLowerCase() === employeeId.toLowerCase()) {
+      throw apiError_('EMPLOYEE_ID_TAKEN', 'That employee ID is already assigned to another person.');
+    }
+  }
+
+  var phoneRaw = raw.phone !== undefined ? raw.phone : (existing ? (existing.phone || '') : '');
+  var phone = sanitizeText_(phoneRaw, 200);
+  if (phone.length > 40) throw apiError_('INVALID_INPUT', 'Mobile number must be 40 characters or fewer.');
+  var phoneDigits = phone.replace(/[^0-9]/g, '');
+  if (phoneDigits.length < 7 || phoneDigits.length > 15) {
+    throw apiError_('INVALID_INPUT', 'A valid mobile number is required (7 to 15 digits).');
+  }
 
   var siteIds;
   if (raw.siteIds === undefined) {
@@ -141,14 +163,15 @@ function normalizeWorkerInput_(raw, existing, sitesById, isOwner) {
   return {
     id: id,
     name: name,
-    phone: sanitizeText_(raw.phone !== undefined ? raw.phone : (existing ? existing.phone : ''), 40),
+    phone: phone,
     trade: sanitizeText_(raw.trade !== undefined ? raw.trade : (existing ? existing.trade : ''), 60),
     dailyRate: dailyRate,
     overtimeRate: overtimeRate,
     active: raw.active !== undefined ? raw.active !== false : (existing ? existing.active : true),
     siteIds: siteIds,
     consentAt: sanitizeText_(raw.consentAt !== undefined ? raw.consentAt : (existing ? existing.consentAt : ''), 40),
-    notes: sanitizeText_(raw.notes !== undefined ? raw.notes : (existing ? existing.notes : ''), 500)
+    notes: sanitizeText_(raw.notes !== undefined ? raw.notes : (existing ? existing.notes : ''), 500),
+    employeeId: employeeId
   };
 }
 
@@ -193,13 +216,21 @@ function normalizeEventInput_(raw, workerById, siteById, auth, nowIso, nowMs) {
   if (site.active === false) throw apiError_('INACTIVE_SITE', 'That site is closed on the server.');
   var type = raw.type === 'OUT' ? 'OUT' : (raw.type === 'IN' ? 'IN' : '');
   if (!type) throw apiError_('INVALID_EVENT', 'Event type must be IN or OUT.');
-  var at = Number(raw.at);
-  if (!isFinite(at) || at < 1577836800000 || at > nowMs + 24 * 60 * 60 * 1000) {
-    throw apiError_('INVALID_EVENT', 'Event time is not valid.');
-  }
   var method = raw.method === 'MANUAL' ? 'MANUAL' : 'FACE';
   if (method === 'MANUAL' && auth.user.role === 'operator') {
     throw apiError_('FORBIDDEN', 'Only an owner or admin can add manual attendance.');
+  }
+  // Online scans are stamped with the server clock (internet time). Only offline
+  // scans keep the timestamp recorded on the device. Manual entries keep their chosen time.
+  var timeSource = raw.timeSource === 'SERVER' && method !== 'MANUAL' ? 'SERVER' : 'DEVICE';
+  var at;
+  if (timeSource === 'SERVER') {
+    at = nowMs;
+  } else {
+    at = Number(raw.at);
+    if (!isFinite(at) || at < 1577836800000 || at > nowMs + 24 * 60 * 60 * 1000) {
+      throw apiError_('INVALID_EVENT', 'Event time is not valid.');
+    }
   }
   return {
     id: id,
@@ -219,7 +250,8 @@ function normalizeEventInput_(raw, workerById, siteById, auth, nowIso, nowMs) {
     voidedBy: '',
     voidedAt: '',
     voidReason: '',
-    createdAt: nowIso
+    createdAt: nowIso,
+    timeSource: timeSource
   };
 }
 
@@ -290,7 +322,7 @@ function handleSync_(body, auth) {
               throw apiError_('FORBIDDEN', 'Only an owner or admin can archive or restore people.');
             }
           }
-          var worker = normalizeWorkerInput_(raw, existing || null, sitesById, isOwner);
+          var worker = normalizeWorkerInput_(raw, existing || null, sitesById, isOwner, workers);
           worker.updatedAt = nowIso;
           if (existing) {
             for (var i = 0; i < workers.length; i++) if (workers[i].id === worker.id) workers[i] = worker;
@@ -508,6 +540,7 @@ function handleSync_(body, auth) {
     var workersForClient = workers.map(function (w) {
       var copy = {
         id: w.id,
+        employeeId: w.employeeId || '',
         name: w.name,
         phone: w.phone,
         trade: w.trade,

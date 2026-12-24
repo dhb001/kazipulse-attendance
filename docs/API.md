@@ -20,8 +20,8 @@ Common error codes: `BAD_REQUEST`, `METHOD_NOT_ALLOWED`, `AUTH_REQUIRED`,
 `INVALID_CREDENTIALS`, `TOO_MANY_ATTEMPTS`, `UNKNOWN_WORKER`,
 `INACTIVE_WORKER`, `UNKNOWN_SITE`, `INACTIVE_SITE`, `INVALID_EVENT`,
 `INVALID_TEMPLATE`, `NOT_FOUND`, `USERNAME_TAKEN`, `LAST_OWNER`, `BUSY`,
-`PAYROLL_DISABLED`, `INVALID_WEEK`, `SETUP_CODE_USED`, `INVALID_SETUP_CODE`,
-`NOT_SETUP`, `ALREADY_SETUP`.
+`PAYROLL_DISABLED`, `INVALID_WEEK`, `EMPLOYEE_ID_TAKEN`, `SETUP_CODE_USED`,
+`INVALID_SETUP_CODE`, `NOT_SETUP`, `ALREADY_SETUP`.
 
 ## Status
 
@@ -88,9 +88,9 @@ Roles: any signed-in user. The server is authoritative for every change.
 | Key | Shape | Who may write |
 | --- | --- | --- |
 | `sites` | `[{ id, name, address, active }]` | owner/admin only (operators rejected `FORBIDDEN`) |
-| `workers` | `[{ id, name, phone, trade, dailyRate, overtimeRate, active, siteIds, consentAt, notes }]` | all roles may add/edit non-pay fields; only owner may set `dailyRate`/`overtimeRate`; only owner/admin may change `active` (archive/restore) |
+| `workers` | `[{ id, employeeId, name, phone, trade, dailyRate, overtimeRate, active, siteIds, consentAt, notes }]` | all roles may add/edit non-pay fields; only owner may set `dailyRate`/`overtimeRate`; only owner/admin may change `active` (archive/restore) |
 | `templates` | `[{ workerId, vectors: [base64 ×1..5] }]` | all signed-in roles (enrollment) |
-| `events` | `[{ id, workerId, siteId, type, at, method, note }]` | all roles for `FACE`; `MANUAL` owner/admin only |
+| `events` | `[{ id, workerId, siteId, type, at, timeSource?, method, note }]` | all roles for `FACE`; `MANUAL` owner/admin only |
 | `voids` | `[{ id, reason }]` | owner/admin only |
 | `workspaceSettings` | `{ companyName, currency, recognitionThreshold, defaultCamera, haptics, autoSync }` | owner/admin only |
 | `payrollSettings` | `{ payrollEnabled, standardDailyMinutes, overtimeMultiplier }` | owner only |
@@ -98,13 +98,20 @@ Roles: any signed-in user. The server is authoritative for every change.
 Validation highlights:
 
 - IDs match `[A-Za-z0-9_-]{6,64}`.
-- Worker: name 2–80 chars, phone ≤ 40, trade ≤ 60, rates 0–100,000,000
-  (2 decimals), `siteIds` must exist, notes ≤ 500.
+- Worker: `employeeId` required, 1–40 chars and unique case-insensitively
+  across workers (`EMPLOYEE_ID_TAKEN` on duplicates); `name` required, 2–80
+  chars; `phone` (mobile number) required, ≤ 40 chars with 7–15 digits;
+  `trade` optional ≤ 60 chars; rates optional 0–100,000,000 (2 decimals);
+  `siteIds` optional but every ID must exist; `notes` optional ≤ 500 chars.
 - Template vector: base64 of 768 bytes = 192 little-endian float32 values,
   all finite, squared norm between 0.2 and 5.0. 1–5 vectors per template.
-- Event: worker and site exist and are active; `type` is `IN` or `OUT`;
-  `at` is epoch ms between 2020-01-01 and server now + 24 h. Duplicate event id
-  is an idempotent success.
+- Event: worker and site exist and are active; `type` is `IN` or `OUT`.
+  Online `FACE` events sent with `timeSource: "SERVER"` ignore device `at` and
+  are stamped with the server receipt time (internet time). Events with
+  `timeSource` absent or `"DEVICE"` (offline scans) keep `at`, which must be
+  epoch ms between 2020-01-01 and server now + 24 h. `MANUAL` entries always
+  keep `at` and are stored as `"DEVICE"` even if the client sends `"SERVER"`.
+  Duplicate event id is an idempotent success.
 - Void: event must exist; already-voided is idempotent success.
 - Workspace settings: `recognitionThreshold` clamped 0.40–0.85, `currency`
   3 letters, `defaultCamera` `back|front`.
@@ -128,9 +135,9 @@ Validation highlights:
     "org": { "name": "…", "currency": "KES", "timezone": "Africa/Nairobi", "publicSheetUrl": "https://docs.google.com/spreadsheets/d/…/edit?usp=sharing", "payrollSheetUrl": "https://… (owner only)" },
     "workspaceSettings": { "companyName": "…", "currency": "KES", "recognitionThreshold": 0.5, "defaultCamera": "back", "haptics": true, "autoSync": true },
     "sites": [ { "id": "site_…", "name": "…", "address": "…", "active": true, "updatedAt": "…" } ],
-    "workers": [ { "id": "wrk_…", "name": "…", "phone": "…", "trade": "…", "active": true, "siteIds": ["site_…"], "consentAt": "…", "notes": "", "updatedAt": "…", "dailyRate": 1500, "overtimeRate": 300 } ],
+    "workers": [ { "id": "wrk_…", "employeeId": "EMP-001", "name": "…", "phone": "…", "trade": "…", "active": true, "siteIds": ["site_…"], "consentAt": "…", "notes": "", "updatedAt": "…", "dailyRate": 1500, "overtimeRate": 300 } ],
     "templatesMeta": { "wrk_…": "2026-…" },
-    "events": [ { "seq": 1, "id": "evt_…", "workerId": "wrk_…", "workerName": "…", "trade": "…", "siteId": "site_…", "siteName": "…", "type": "IN", "at": 1798000000000, "method": "FACE", "note": "", "operatorId": "usr_…", "operatorName": "…", "deviceId": "dev_…", "voided": false, "voidedBy": "", "voidedAt": "", "voidReason": "", "createdAt": "…" } ],
+    "events": [ { "seq": 1, "id": "evt_…", "workerId": "wrk_…", "workerName": "…", "trade": "…", "siteId": "site_…", "siteName": "…", "type": "IN", "at": 1798000000000, "timeSource": "SERVER", "method": "FACE", "note": "", "operatorId": "usr_…", "operatorName": "…", "deviceId": "dev_…", "voided": false, "voidedBy": "", "voidedAt": "", "voidReason": "", "createdAt": "…" } ],
     "cursor": 4,
     "payrollSettings": { "payrollEnabled": true, "standardDailyMinutes": 480, "overtimeMultiplier": 1.5, "weekStart": "monday" },
     "users": [ { "id": "usr_…", "name": "…", "username": "…", "role": "admin", "active": true, "updatedAt": "…" } ]
@@ -150,6 +157,10 @@ Validation highlights:
   `templatesKnown[workerId]` differs from the server `updatedAt`.
 - Public `Attendance` sheet rows are appended for each accepted new event; a
   void flips the public row status to `Voided`.
+- `timeSource` is `"SERVER"` when the server stamped `at` at receipt (online
+  scan) and `"DEVICE"` when the stored/validated device timestamp was kept
+  (offline scan or manual entry). The response returns the canonical event
+  `at` and `timeSource`, which clients apply to their local rows.
 
 ## Payroll
 

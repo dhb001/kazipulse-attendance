@@ -24,11 +24,11 @@ var KP = {
   },
   HEADERS: {
     SITES: ['id', 'name', 'address', 'active', 'updatedAt'],
-    WORKERS: ['id', 'name', 'phone', 'trade', 'dailyRate', 'overtimeRate', 'active', 'siteIds', 'consentAt', 'notes', 'updatedAt'],
+    WORKERS: ['id', 'name', 'phone', 'trade', 'dailyRate', 'overtimeRate', 'active', 'siteIds', 'consentAt', 'notes', 'updatedAt', 'employeeId'],
     TEMPLATES: ['workerId', 'updatedAt', 'sampleCount', 'vectorsB64'],
     USERS: ['id', 'name', 'username', 'role', 'pinSalt', 'pinHash', 'pinIterations', 'active', 'createdAt', 'updatedAt'],
     SESSIONS: ['tokenHash', 'userId', 'createdAt', 'expiresAt', 'revoked', 'deviceId', 'deviceName'],
-    EVENTS: ['seq', 'id', 'workerId', 'workerName', 'trade', 'siteId', 'siteName', 'type', 'at', 'method', 'operatorId', 'operatorName', 'deviceId', 'note', 'voided', 'voidedBy', 'voidedAt', 'voidReason', 'createdAt'],
+    EVENTS: ['seq', 'id', 'workerId', 'workerName', 'trade', 'siteId', 'siteName', 'type', 'at', 'method', 'operatorId', 'operatorName', 'deviceId', 'note', 'voided', 'voidedBy', 'voidedAt', 'voidReason', 'createdAt', 'timeSource'],
     SETTINGS: ['key', 'value', 'updatedAt'],
     PUBLIC_ATTENDANCE: ['Date', 'Time', 'Worker', 'Trade', 'Site', 'Action', 'Method', 'Recorded by', 'Status', 'Event ID'],
     PAYROLL_RATES: ['Worker ID', 'Worker', 'Trade', 'Daily Rate', 'Overtime Rate (per hour)', 'Overtime Source', 'Standard Daily Hours', 'Currency', 'Active'],

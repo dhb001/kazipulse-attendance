@@ -23,7 +23,7 @@ benchmark.
 
 ```bash
 node --test backend/tests/*.test.js
-# 33 tests expected (all passing)
+# 35 tests expected (all passing)
 for f in backend/*.gs; do
   node -e 'new (require("vm").Script)(require("fs").readFileSync(process.argv[1],"utf8"))' "$f"
 done
@@ -40,7 +40,7 @@ run in real Apps Script.
 ./gradlew :app:assembleDebug --console=plain
 ```
 
-JVM suite: 85 tests across `core/FormatAndSecurityTest`, `face/FaceMathTest`,
+JVM suite: 86 tests across `core/FormatAndSecurityTest`, `face/FaceMathTest`,
 `face/FaceMatcherTest`, `data/DtoTest`, `ModelAssetTest`. Parse reports from
 `app/build/test-results/testDebugUnitTest/*.xml` if you need exact counts
 instead of trusting the console summary.
@@ -84,7 +84,7 @@ WorkManager merge additions; package `com.kazipulse.attendance`, versionName
 1.0.0, versionCode 1, minSdk 26, target/compile 35.
 
 As of v1.0.0: size 36,266,481 bytes, SHA-256
-`520a6558072ed37e5e9b6c0078e8d4f9eefa5138f8e8cfc79895aafc520137fd`.
+`caad9f531dfbce56083ef35c396fa73daad3d770ad2cc5e49dfdeb9d273fee0a`.
 
 ## 4. Face benchmark (optional, only with LFW + YuNet locally)
 

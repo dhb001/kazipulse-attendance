@@ -217,7 +217,8 @@ function workerFromRow_(r) {
     siteIds: siteIds,
     consentAt: r[8] instanceof Date ? r[8].toISOString() : String(r[8] || ''),
     notes: String(r[9] || ''),
-    updatedAt: r[10] instanceof Date ? r[10].toISOString() : String(r[10] || '')
+    updatedAt: r[10] instanceof Date ? r[10].toISOString() : String(r[10] || ''),
+    employeeId: String(r[11] || '')
   };
 }
 
@@ -226,7 +227,8 @@ function workerToRow_(w) {
     w.id, w.name, w.phone, w.trade,
     w.dailyRate === null || w.dailyRate === undefined ? '' : w.dailyRate,
     w.overtimeRate === null || w.overtimeRate === undefined ? '' : w.overtimeRate,
-    w.active === true, (w.siteIds || []).join(','), w.consentAt || '', w.notes || '', w.updatedAt
+    w.active === true, (w.siteIds || []).join(','), w.consentAt || '', w.notes || '', w.updatedAt,
+    w.employeeId || ''
   ];
 }
 
@@ -275,7 +277,8 @@ function eventFromRow_(r, rowIndex) {
     voidedBy: String(r[15] || ''),
     voidedAt: r[16] instanceof Date ? r[16].toISOString() : String(r[16] || ''),
     voidReason: String(r[17] || ''),
-    createdAt: r[18] instanceof Date ? r[18].toISOString() : String(r[18] || '')
+    createdAt: r[18] instanceof Date ? r[18].toISOString() : String(r[18] || ''),
+    timeSource: String(r[19] || 'DEVICE') === 'SERVER' ? 'SERVER' : 'DEVICE'
   };
 }
 

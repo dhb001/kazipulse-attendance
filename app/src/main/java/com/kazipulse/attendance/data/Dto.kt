@@ -141,6 +141,7 @@ object Dto {
         if (arr != null) for (i in 0 until arr.length()) arr.optString(i).takeIf { it.isNotBlank() }?.let { sites.add(it) }
         return Worker(
             id = o.str("id"),
+            employeeId = o.str("employeeId"),
             name = o.str("name"),
             phone = o.str("phone"),
             trade = o.str("trade"),
@@ -163,6 +164,7 @@ object Dto {
 
     fun workerJson(w: Worker, includePay: Boolean): JSONObject = JSONObject().apply {
         put("id", w.id)
+        put("employeeId", w.employeeId)
         put("name", w.name)
         put("phone", w.phone)
         put("trade", w.trade)
@@ -208,6 +210,7 @@ object Dto {
         siteName = o.str("siteName"),
         type = o.str("type", "IN"),
         at = o.longOr("at", 0),
+        timeSource = o.str("timeSource", "DEVICE").takeIf { it == "SERVER" } ?: "DEVICE",
         method = o.str("method", "FACE"),
         operatorId = o.str("operatorId"),
         operatorName = o.str("operatorName"),
@@ -236,6 +239,7 @@ object Dto {
         put("siteId", e.siteId)
         put("type", e.type)
         put("at", e.at)
+        put("timeSource", if (e.method == "MANUAL") "DEVICE" else e.timeSource)
         put("method", e.method)
         put("note", e.note)
     }

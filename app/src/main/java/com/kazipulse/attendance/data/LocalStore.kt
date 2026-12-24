@@ -15,7 +15,7 @@ import com.kazipulse.attendance.core.Worker
  * Offline-first SQLite store. Every row that still needs to reach the server carries a `dirty`
  * flag (or `synced = 0` for events), so the sync loop can be interrupted at any time.
  */
-class LocalStore(context: Context) : SQLiteOpenHelper(context.applicationContext, "kazipulse.db", null, 1) {
+class LocalStore(context: Context) : SQLiteOpenHelper(context.applicationContext, "kazipulse.db", null, 3) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE meta(key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)")
@@ -26,7 +26,8 @@ class LocalStore(context: Context) : SQLiteOpenHelper(context.applicationContext
         )
         db.execSQL(
             """CREATE TABLE workers(
-                id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, phone TEXT NOT NULL DEFAULT '',
+                id TEXT PRIMARY KEY NOT NULL, employee_id TEXT NOT NULL DEFAULT '',
+                name TEXT NOT NULL, phone TEXT NOT NULL DEFAULT '',
                 trade TEXT NOT NULL DEFAULT '', daily_rate REAL, overtime_rate REAL,
                 active INTEGER NOT NULL DEFAULT 1, consent_at TEXT NOT NULL DEFAULT '',
                 notes TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '', dirty INTEGER NOT NULL DEFAULT 0)"""
@@ -42,7 +43,7 @@ class LocalStore(context: Context) : SQLiteOpenHelper(context.applicationContext
                 id TEXT PRIMARY KEY NOT NULL, seq INTEGER NOT NULL DEFAULT 0, worker_id TEXT NOT NULL,
                 worker_name TEXT NOT NULL, trade TEXT NOT NULL DEFAULT '', site_id TEXT NOT NULL,
                 site_name TEXT NOT NULL, type TEXT NOT NULL, at INTEGER NOT NULL,
-                method TEXT NOT NULL DEFAULT 'FACE', operator_id TEXT NOT NULL DEFAULT '',
+                time_source TEXT NOT NULL DEFAULT 'DEVICE', method TEXT NOT NULL DEFAULT 'FACE', operator_id TEXT NOT NULL DEFAULT '',
                 operator_name TEXT NOT NULL DEFAULT '', device_id TEXT NOT NULL DEFAULT '',
                 note TEXT NOT NULL DEFAULT '', voided INTEGER NOT NULL DEFAULT 0,
                 voided_by TEXT NOT NULL DEFAULT '', voided_at TEXT NOT NULL DEFAULT '',
@@ -59,7 +60,12 @@ class LocalStore(context: Context) : SQLiteOpenHelper(context.applicationContext
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Version 1 is the only released schema so far. Future migrations go here.
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE workers ADD COLUMN employee_id TEXT NOT NULL DEFAULT ''")
+        }
+        if (oldVersion < 3) {
+            db.execSQL("ALTER TABLE events ADD COLUMN time_source TEXT NOT NULL DEFAULT 'DEVICE'")
+        }
     }
 
     @Synchronized
@@ -188,24 +194,25 @@ class LocalStore(context: Context) : SQLiteOpenHelper(context.applicationContext
         }
         val out = mutableListOf<Worker>()
         readableDatabase.rawQuery(
-            "SELECT id, name, phone, trade, daily_rate, overtime_rate, active, consent_at, notes, updated_at, dirty FROM workers ORDER BY name COLLATE NOCASE",
+            "SELECT id, employee_id, name, phone, trade, daily_rate, overtime_rate, active, consent_at, notes, updated_at, dirty FROM workers ORDER BY name COLLATE NOCASE",
             null
         ).use { c ->
             while (c.moveToNext()) {
                 out.add(
                     Worker(
                         id = c.getString(0),
-                        name = c.getString(1),
-                        phone = c.getString(2),
-                        trade = c.getString(3),
-                        dailyRate = if (c.isNull(4)) null else c.getDouble(4),
-                        overtimeRate = if (c.isNull(5)) null else c.getDouble(5),
-                        active = c.getInt(6) != 0,
+                        employeeId = c.getString(1),
+                        name = c.getString(2),
+                        phone = c.getString(3),
+                        trade = c.getString(4),
+                        dailyRate = if (c.isNull(5)) null else c.getDouble(5),
+                        overtimeRate = if (c.isNull(6)) null else c.getDouble(6),
+                        active = c.getInt(7) != 0,
                         siteIds = sitesByWorker[c.getString(0)] ?: emptyList(),
-                        consentAt = c.getString(7),
-                        notes = c.getString(8),
-                        updatedAt = c.getString(9),
-                        dirty = c.getInt(10) != 0
+                        consentAt = c.getString(8),
+                        notes = c.getString(9),
+                        updatedAt = c.getString(10),
+                        dirty = c.getInt(11) != 0
                     )
                 )
             }
@@ -224,6 +231,7 @@ class LocalStore(context: Context) : SQLiteOpenHelper(context.applicationContext
 
     private fun workerValues(w: Worker, dirty: Boolean) = ContentValues().apply {
         put("id", w.id)
+        put("employee_id", w.employeeId)
         put("name", w.name)
         put("phone", w.phone)
         put("trade", w.trade)
@@ -378,11 +386,12 @@ class LocalStore(context: Context) : SQLiteOpenHelper(context.applicationContext
         createdAt = c.getString(18),
         synced = c.getInt(19) != 0,
         voidPending = c.getInt(20) != 0,
-        syncError = if (c.isNull(21)) null else c.getString(21)
+        syncError = if (c.isNull(21)) null else c.getString(21),
+        timeSource = c.getString(22)
     )
 
     private val eventColumns =
-        "id, seq, worker_id, worker_name, trade, site_id, site_name, type, at, method, operator_id, operator_name, device_id, note, voided, voided_by, voided_at, void_reason, created_at, synced, void_pending, sync_error"
+        "id, seq, worker_id, worker_name, trade, site_id, site_name, type, at, method, operator_id, operator_name, device_id, note, voided, voided_by, voided_at, void_reason, created_at, synced, void_pending, sync_error, time_source"
 
     private fun eventValues(e: AttendanceEvent) = ContentValues().apply {
         put("id", e.id)
@@ -407,6 +416,7 @@ class LocalStore(context: Context) : SQLiteOpenHelper(context.applicationContext
         put("synced", if (e.synced) 1 else 0)
         put("void_pending", if (e.voidPending) 1 else 0)
         if (e.syncError == null) putNull("sync_error") else put("sync_error", e.syncError)
+        put("time_source", e.timeSource)
     }
 
     @Synchronized
@@ -433,6 +443,20 @@ class LocalStore(context: Context) : SQLiteOpenHelper(context.applicationContext
     @Synchronized
     fun deleteEvent(id: String) {
         writableDatabase.delete("events", "id = ?", arrayOf(id))
+    }
+
+    /** After a failed network sync, online-stamped events fall back to their device time. */
+    @Synchronized
+    fun downgradeServerTimedEvents(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        transaction {
+            for (id in ids) {
+                writableDatabase.execSQL(
+                    "UPDATE events SET time_source = 'DEVICE' WHERE id = ? AND synced = 0 AND time_source = 'SERVER'",
+                    arrayOf(id)
+                )
+            }
+        }
     }
 
     /** Events created on this device that the server has not accepted yet and has not rejected. */
@@ -552,7 +576,7 @@ internal fun siteSyncFingerprint(s: Site): String =
     listOf(s.name, s.address, s.active.toString(), s.updatedAt).joinToString("\u001f")
 
 internal fun workerSyncFingerprint(w: Worker): String = listOf(
-    w.name, w.phone, w.trade,
+    w.employeeId, w.name, w.phone, w.trade,
     w.dailyRate?.toString() ?: "",
     w.overtimeRate?.toString() ?: "",
     w.active.toString(),

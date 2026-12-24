@@ -18,9 +18,15 @@ pay rates. This document states what is implemented, and what is not.
   (`Recorded`/`Voided`), Event ID. It never contains faces, templates, pay
   rates, phone numbers, PINs or tokens. It is shared **anyone with link,
   view-only**.
-- **Private sheets.** Master (sites, workers incl. phone and rates, face
-  templates, users incl. PIN hashes and salts, sessions, events, settings) and
-  Payroll (rates, weekly pay) are never shared by `setup()`.
+- **Private sheets.** Master (sites, workers incl. employee ID, phone and
+  rates, face templates, users incl. PIN hashes and salts, sessions, events,
+  settings) and Payroll (rates, weekly pay) are never shared by `setup()`.
+- **Required worker details.** Employee ID, full name and mobile number are
+  required when adding/editing a worker and are validated on-device and by the
+  Apps Script backend (employee IDs unique case-insensitively). They stay in
+  the private Master sheet and device cache; the public Attendance sheet does
+  not include employee IDs or phone numbers. Trade, notes, site assignment,
+  rates and enrollment are optional.
 - **Consent.** Face enrollment requires a recorded consent confirmation in the
   app before the first template is saved (`consentAt` on the worker).
 - **No trackers.** No analytics, crash reporters, ad SDKs or remote fonts. Network

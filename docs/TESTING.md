@@ -7,11 +7,11 @@ Do not quote a result unless it was produced by the command described.
 
 | Check | Command | Last measured result |
 | --- | --- | --- |
-| Kotlin JVM unit tests | `./gradlew :app:testDebugUnitTest --console=plain` | **85 tests, 0 failures, 0 errors, 0 skipped** |
+| Kotlin JVM unit tests | `./gradlew :app:testDebugUnitTest --console=plain` | **86 tests, 0 failures, 0 errors, 0 skipped** |
 | Kotlin compile | `./gradlew :app:compileDebugKotlin --console=plain` | BUILD SUCCESSFUL |
 | Debug APK | `./gradlew :app:assembleDebug --console=plain` | BUILD SUCCESSFUL |
 | Release APK | `./gradlew :app:assembleRelease …` (signing props) | BUILD SUCCESSFUL, signed v2 |
-| Backend tests (Node 18+) | `node --test backend/tests/*.test.js` | **33 tests, 33 pass, 0 fail** |
+| Backend tests (Node 18+) | `node --test backend/tests/*.test.js` | **35 tests, 35 pass, 0 fail** |
 | `.gs` syntax check | `node -e 'new (require("vm").Script)(require("fs").readFileSync(process.argv[1],"utf8"))' backend/<file>.gs` | all 8 files parse |
 | APK signature | `apksigner verify --verbose dist/kazipulse-1.0.0-release.apk` | Verifies (v2 scheme) |
 | Release manifest flags | `aapt2 dump xmltree --file AndroidManifest.xml …` | `allowBackup=false`, `fullBackupContent=false`, `usesCleartextTraffic=false`, `dataExtractionRules` present |
@@ -23,9 +23,9 @@ Environment used: JDK 17, Android SDK build-tools 35.0.0, Gradle wrapper
 
 - `core/FormatAndSecurityTest.kt` — PIN hash vectors cross-checked against the
   Node backend implementation, token SHA-256 vector, ID formats, base64
-  float32 vector codec round trips and malformed inputs, Africa/Nairobi time
-  formatting and Monday week boundaries, money formatting (including `-0.0`),
-  durations.
+  float32 vector codec round trips and malformed inputs, `PersonRules`
+  employee-ID and mobile validation, Africa/Nairobi time formatting and Monday
+  week boundaries, money formatting (including `-0.0`), durations.
 - `face/FaceMathTest.kt` — similarity transform recovery, identity alignment,
   exact alignment sampling on a synthetic image, bilinear blending, bounds
   clamping, degenerate/malformed cases, L2 normalisation hardening (NaN/∞,
@@ -38,8 +38,9 @@ Environment used: JDK 17, Android SDK build-tools 35.0.0, Gradle wrapper
   template validity, `EnrollmentSession` (3 samples, consistency against every
   existing sample, custom thresholds, reset/snapshot).
 - `data/DtoTest.kt` — every DTO mapping and clamping rule, owner vs non-owner
-  worker JSON (pay omitted for non-owner), event upload key set, payroll
-  parsing top-level and nested settings fallbacks.
+  worker JSON including `employeeId` (pay omitted for non-owner), event upload
+  key set including `timeSource` (`SERVER` vs forced `DEVICE` for manual),
+  payroll parsing top-level and nested settings fallbacks.
 - `ModelAssetTest.kt` — bundled model size (5,233,396 bytes), SHA-256 and TFL3
   magic/root offset.
 
@@ -60,6 +61,12 @@ the real `.gs` files inside Node `vm`:
 - Sync contract: validation and per-item rejections, idempotent event retry,
   incremental cursor + void propagation, 21-day reset, templates known diff,
   public Attendance mirroring and void status flipping, response `user` field.
+- Event time source: online `SERVER` events are stamped with server receipt
+  time; offline `DEVICE` events and manual entries keep their timestamps; the
+  public Attendance sheet Date/Time columns match the final event time and
+  Master `Events` stores the `timeSource` column.
+- New workers require an employee ID (stored in Master and returned,
+  unique case-insensitively) and valid mobile number, enforced server-side.
 - Role changes propagate to existing sessions (demoted admin gets
   `user.role = operator` on next sync and loses write power).
 - Payroll rules and edge cases, writing the private Rates and Weekly Pay tabs
@@ -71,7 +78,7 @@ the real `.gs` files inside Node `vm`:
 `dist/kazipulse-1.0.0-release.apk`
 
 - Size: **36,266,481 bytes**
-- SHA-256: `520a6558072ed37e5e9b6c0078e8d4f9eefa5138f8e8cfc79895aafc520137fd`
+- SHA-256: `caad9f531dfbce56083ef35c396fa73daad3d770ad2cc5e49dfdeb9d273fee0a`
 - Package: `com.kazipulse.attendance`, versionName `1.0.0`, versionCode `1`
 - minSdk 26, target/compile SDK 35
 - Native ABIs: `arm64-v8a`, `armeabi-v7a`
@@ -114,7 +121,7 @@ Be explicit about these gaps when reporting status:
   on-device latency, thermal behaviour, memory use and real-world recognition
   rates are **unmeasured**.
 - **The backend has not been deployed and exercised in real Apps Script from
-  this repo.** All 33 tests run against the mock runtime in
+  this repo.** All 35 tests run against the mock runtime in
   `backend/tests/gas_mock.js`, which covers the services the backend uses but
   is not Google's runtime.
 - No instrumented Android UI/screenshot tests are included.
@@ -125,7 +132,8 @@ Be explicit about these gaps when reporting status:
 1. Install `dist/kazipulse-1.0.0-release.apk`; confirm it launches and asks
    for camera permission on Gate.
 2. Run backend `setup()` in Apps Script, deploy the web app, bootstrap from the
-   phone; create a site; add a worker; enroll 3 samples.
+   phone; create a site; add a worker with employee ID, name and mobile number
+   (optionally add trade/notes/sites/rates); enroll 3 samples.
 3. Scan the enrolled worker: confirm IN overlay with Undo, cooldown, OUT on a
    second scan, blocked message when open at another site.
 4. Turn off network, scan again, confirm queued event appears in Activity and

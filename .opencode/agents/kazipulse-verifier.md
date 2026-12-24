@@ -21,11 +21,11 @@ export PATH=$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH
 
 Run and report exact output summaries for:
 
-1. `node --test backend/tests/*.test.js` (expect 33 tests).
+1. `node --test backend/tests/*.test.js` (expect 35 tests).
 2. Syntax parse every `backend/*.gs` with
    `node -e 'new (require("vm").Script)(require("fs").readFileSync(process.argv[1],"utf8"))' <file>`.
 3. `./gradlew :app:testDebugUnitTest :app:compileDebugKotlin --console=plain`
-   (expect 85 tests, 0 failures; read XML reports in
+   (expect 86 tests, 0 failures; read XML reports in
    `app/build/test-results/testDebugUnitTest/` for exact counts).
 4. If asked to verify the APK artifact: `sha256sum` and byte size of
    `dist/kazipulse-1.0.0-release.apk`, `apksigner verify --print-certs`, and

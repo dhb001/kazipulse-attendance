@@ -43,7 +43,9 @@ auto-dismisses after 4.5 s. Android back from any tab returns to Gate.
 - Live hint line guides the user: align face, hold still, confirming,
   not recognised, two people look similar, no faces enrolled.
 - A valid scan shows a full overlay with worker name, IN/OUT, time and site;
-  success has an Undo action. Blocked (open at another site), cooldown
+  success has an Undo action. Online scans (auto-sync on + validated internet)
+  are stamped with server receipt time at sync; offline scans keep the phone's
+  scan time. Blocked (open at another site), cooldown
   (20 s) and failure states have their own explanatory overlays. Success waits
   3 s, blocked 3.8 s, cooldown 2.6 s, then resumes.
 - Camera flip button; lens fallback if the chosen lens is missing. Haptics
@@ -63,11 +65,14 @@ auto-dismisses after 4.5 s. Android back from any tab returns to Gate.
 
 ## People
 
-- Search and list of workers with trade, site assignments, active/archived
-  state and enrollment status.
-- Worker editor: name, phone, trade, site assignment, active toggle (owner/
-  admin only), rates (owner only), notes, consent status; operator can add/edit
-  non-archive fields.
+- Search and list of workers showing employee ID, name, mobile number, trade,
+  site assignments, active/archived state and enrollment status. Search matches
+  employee ID, name, phone and trade.
+- Worker editor: **Employee ID, full name and mobile number are required**
+  (employee ID unique case-insensitively; mobile 7–15 digits). Trade, notes,
+  site assignment, pay rates (owner only) and face enrollment are optional;
+  the form labels optional fields explicitly. Active toggle is owner/admin
+  only; operator can add/edit non-archive fields.
 - Enroll / re-enroll face from the person card.
 
 ## Activity
@@ -76,7 +81,8 @@ auto-dismisses after 4.5 s. Android back from any tab returns to Gate.
 - Filter chips: ALL, IN, OUT, MANUAL, ISSUES, VOIDED.
 - Events grouped by day (newest first) with time, method, action chip, worker,
   site · operator, and status tags: NOT SAVED, VOIDING…, VOIDED, WAITING TO
-  SYNC. Voided rows are struck through.
+  SYNC. Voided rows are struck through. Online scans show server receipt time
+  after sync; offline scans and manual entries show the device-selected time.
 - Event detail dialog: details; for unsynced/rejected events remove/retry; for
   synced events owner/admin can Void with optional reason; operator sees a
   read-only explanation.

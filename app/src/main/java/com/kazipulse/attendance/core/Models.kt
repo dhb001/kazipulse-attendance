@@ -73,6 +73,7 @@ data class Site(
 
 data class Worker(
     val id: String = "",
+    val employeeId: String = "",
     val name: String = "",
     val phone: String = "",
     val trade: String = "",
@@ -124,6 +125,7 @@ data class AttendanceEvent(
     val siteName: String,
     val type: String, // "IN" or "OUT"
     val at: Long,
+    val timeSource: String = "DEVICE", // "SERVER" when stamped online, "DEVICE" when offline
     val method: String = "FACE", // "FACE" or "MANUAL"
     val operatorId: String = "",
     val operatorName: String = "",

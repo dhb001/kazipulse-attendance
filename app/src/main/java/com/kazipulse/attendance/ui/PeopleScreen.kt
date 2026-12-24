@@ -52,6 +52,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.kazipulse.attendance.core.AppUi
 import com.kazipulse.attendance.core.Money
+import com.kazipulse.attendance.core.PersonRules
 import com.kazipulse.attendance.core.Role
 import com.kazipulse.attendance.core.Site
 import com.kazipulse.attendance.core.TimeFmt
@@ -106,7 +107,9 @@ fun PeopleScreen(repo: AppRepository, ui: AppUi) {
 
     val query = search.trim().lowercase()
     fun matches(w: Worker): Boolean =
-        query.isEmpty() || w.name.lowercase().contains(query) || w.trade.lowercase().contains(query) || w.phone.contains(query)
+        query.isEmpty() || w.name.lowercase().contains(query) ||
+            w.employeeId.lowercase().contains(query) || w.trade.lowercase().contains(query) ||
+            w.phone.contains(query)
 
     val active = ui.workers.filter { it.active && matches(it) }.sortedBy { it.name.lowercase() }
     val archived = ui.workers.filter { !it.active && matches(it) }.sortedBy { it.name.lowercase() }
@@ -239,6 +242,7 @@ private fun WorkerRow(worker: Worker, ui: AppUi, enrolled: Boolean, onClick: () 
                 }
                 Spacer(Modifier.height(2.dp))
                 val sub = listOfNotNull(
+                    worker.employeeId.takeIf { it.isNotBlank() }?.let { "ID $it" },
                     worker.trade.takeIf { it.isNotBlank() },
                     siteSummary(worker, ui.sites)
                 ).joinToString(" · ")
@@ -271,6 +275,7 @@ private fun WorkerEditScreen(
     val isNew = worker == null
     val workerId = worker?.id.orEmpty()
     val role = ui.role ?: Role.OPERATOR
+    var employeeId by rememberSaveable(workerId) { mutableStateOf(worker?.employeeId.orEmpty()) }
     var name by rememberSaveable(workerId) { mutableStateOf(worker?.name.orEmpty()) }
     var trade by rememberSaveable(workerId) { mutableStateOf(worker?.trade.orEmpty()) }
     var phone by rememberSaveable(workerId) { mutableStateOf(worker?.phone.orEmpty()) }
@@ -295,14 +300,29 @@ private fun WorkerEditScreen(
     }
 
     fun buildWorker(): Pair<Worker?, String?> {
+        val cleanEmployeeId = employeeId.trim()
+        if (!PersonRules.validEmployeeId(cleanEmployeeId)) {
+            return null to "Enter the employee ID (up to ${PersonRules.EMPLOYEE_ID_MAX} characters)."
+        }
+        val duplicateId = ui.workers.any {
+            it.id != workerId && it.employeeId.trim().equals(cleanEmployeeId, ignoreCase = true)
+        }
+        if (duplicateId) return null to "That employee ID is already used by another employee."
+        val cleanName = name.trim()
+        if (cleanName.length < 2) return null to "Enter the person's full name (at least 2 characters)."
+        val cleanPhone = phone.trim()
+        if (!PersonRules.validMobile(cleanPhone)) {
+            return null to "Enter a mobile number (${PersonRules.PHONE_MIN_DIGITS} to ${PersonRules.PHONE_MAX_DIGITS} digits)."
+        }
         val (daily, dailyErr) = parseOptionalRate(dailyRate, "Daily rate")
         if (dailyErr != null) return null to dailyErr
         val (ot, otErr) = parseOptionalRate(overtimeRate, "Overtime rate")
         if (otErr != null) return null to otErr
         val w = Worker(
             id = workerId,
-            name = name,
-            phone = phone,
+            employeeId = cleanEmployeeId,
+            name = cleanName,
+            phone = cleanPhone,
             trade = trade,
             dailyRate = if (role.canSeePayRates) daily else worker?.dailyRate,
             overtimeRate = if (role.canSeePayRates) ot else worker?.overtimeRate,
@@ -345,8 +365,20 @@ private fun WorkerEditScreen(
         ) {
             KpCard {
                 SectionLabel("DETAILS")
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Employee ID, full name and mobile number are required. Everything else is optional.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Kp.Muted
+                )
                 Spacer(Modifier.height(10.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    KpTextField(
+                        value = employeeId,
+                        onValueChange = { employeeId = it; error = null },
+                        label = "Employee ID",
+                        placeholder = "e.g. EMP-001 or national ID"
+                    )
                     KpTextField(
                         value = name,
                         onValueChange = { name = it; error = null },
@@ -355,18 +387,18 @@ private fun WorkerEditScreen(
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words)
                     )
                     KpTextField(
-                        value = trade,
-                        onValueChange = { trade = it; error = null },
-                        label = "Trade",
-                        placeholder = "e.g. Plumber, Electrician, Mason",
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words)
-                    )
-                    KpTextField(
                         value = phone,
                         onValueChange = { phone = it; error = null },
-                        label = "Phone (optional)",
+                        label = "Mobile number",
                         placeholder = "e.g. 0712 345 678",
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
+                    )
+                    KpTextField(
+                        value = trade,
+                        onValueChange = { trade = it; error = null },
+                        label = "Trade (optional)",
+                        placeholder = "e.g. Plumber, Electrician, Mason",
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words)
                     )
                     KpTextField(
                         value = notes,
@@ -381,7 +413,7 @@ private fun WorkerEditScreen(
             }
 
             KpCard {
-                SectionLabel("SITES THEY WORK AT")
+                SectionLabel("SITES THEY WORK AT (OPTIONAL)")
                 Spacer(Modifier.height(6.dp))
                 Text(
                     if (siteIds.isEmpty()) "No sites picked: they can clock in at any active site." else "They can only clock in at the sites picked here.",
@@ -436,7 +468,7 @@ private fun WorkerEditScreen(
 
             if (role.canSeePayRates) {
                 KpCard {
-                    SectionLabel("PAY (OWNER ONLY)")
+                    SectionLabel("PAY (OWNER ONLY, OPTIONAL)")
                     Spacer(Modifier.height(6.dp))
                     Text(
                         "Only you can see these rates. They are stored in your private Master and Payroll sheets, never the public sheet or this phone for other roles.",
@@ -448,7 +480,7 @@ private fun WorkerEditScreen(
                         KpTextField(
                             value = dailyRate,
                             onValueChange = { dailyRate = it; error = null },
-                            label = "Daily rate ($currency)",
+                            label = "Daily rate ($currency, optional)",
                             placeholder = "e.g. 1200",
                             modifier = Modifier.weight(1f),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
@@ -456,7 +488,7 @@ private fun WorkerEditScreen(
                         KpTextField(
                             value = overtimeRate,
                             onValueChange = { overtimeRate = it; error = null },
-                            label = "OT rate / hour",
+                            label = "OT rate / hour (optional)",
                             placeholder = "Auto if blank",
                             modifier = Modifier.weight(1f),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)

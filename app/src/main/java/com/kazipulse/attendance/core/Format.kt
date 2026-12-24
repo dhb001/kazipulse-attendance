@@ -153,3 +153,24 @@ fun formatDuration(totalMinutes: Int): String {
     val min = m % 60
     return if (h > 0) "${h}h ${min.toString().padStart(2, '0')}m" else "${min}m"
 }
+
+/** Required employee fields: employee ID, full name and mobile number. Keep in sync with backend Sync.gs. */
+object PersonRules {
+    const val EMPLOYEE_ID_MAX = 40
+    const val PHONE_MAX = 40
+    const val PHONE_MIN_DIGITS = 7
+    const val PHONE_MAX_DIGITS = 15
+
+    fun validEmployeeId(value: String): Boolean {
+        val clean = value.trim()
+        return clean.isNotEmpty() && clean.length <= EMPLOYEE_ID_MAX
+    }
+
+    fun mobileDigits(value: String): Int = value.count { it.isDigit() }
+
+    fun validMobile(value: String): Boolean {
+        val clean = value.trim()
+        return clean.length <= PHONE_MAX &&
+            mobileDigits(clean) in PHONE_MIN_DIGITS..PHONE_MAX_DIGITS
+    }
+}

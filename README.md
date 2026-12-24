@@ -8,7 +8,7 @@ Compose and a low-cost Google Apps Script + Google Sheets backend — no servers
 to rent.
 
 **Latest build:** `dist/kazipulse-1.0.0-release.apk` · 36,266,481 bytes ·
-SHA-256 `520a6558072ed37e5e9b6c0078e8d4f9eefa5138f8e8cfc79895aafc520137fd`
+SHA-256 `caad9f531dfbce56083ef35c396fa73daad3d770ad2cc5e49dfdeb9d273fee0a`
 · signed release (v2), minSdk 26 (Android 8.0+), arm64-v8a + armeabi-v7a.
 
 ## What it does
@@ -20,11 +20,20 @@ SHA-256 `520a6558072ed37e5e9b6c0078e8d4f9eefa5138f8e8cfc79895aafc520137fd`
   automatic from the worker's last non-voided event: an open IN at another
   site blocks clocking until it is closed, and each worker has a 20 s
   cooldown. Strong matches log on the first good frame; borderline matches
-  need a second matching frame inside 1.2 s.
+  need a second matching frame inside 1.2 s. With auto-sync on and validated
+  internet, scans are marked `timeSource=SERVER` and the backend stamps the
+  attendance time at sync receipt (server/internet time); offline scans keep
+  the phone's scan time (`timeSource=DEVICE`). Manual entries always keep
+  their selected time; if an online-marked sync fails with a network error the
+  app downgrades unsynced events to `DEVICE` so a later retry preserves the
+  original scan time.
 - **Enrollment:** 3 samples per worker, pairwise similarity check (≥ 0.45),
   consent checkbox on first enrollment, 1–5 samples stored per worker.
 - **People & sites:** add/edit workers, assign workers to sites, enroll faces,
   archive/restore (owner/admin only), add/edit/close sites (owner/admin only).
+  Registering a new employee requires **employee ID, full name and mobile
+  number** (employee IDs must be unique); trade, notes, site assignment and
+  owner pay rates are optional and labeled as such.
 - **Activity:** unified log with filters (IN/OUT/manual/issues/voided), event
   detail, undo unsynced scans, void synced events with a reason (owner/admin),
   manual entries for paper sign-ins (owner/admin), retry/remove rejected
@@ -90,8 +99,8 @@ app/                  Android app (Kotlin + Jetpack Compose)
     sync/             WorkManager periodic sync
     ui/               Theme, components, Auth, Gate, People, Enrollment, Activity, Payroll, Settings
   src/main/assets/mobilefacenet.tflite   bundled model (sha256 d8ba40c0…443b)
-  src/test/           JVM unit tests (85)
-backend/              Apps Script sources + Node test harness (33 tests)
+  src/test/           JVM unit tests (86)
+backend/              Apps Script sources + Node test harness (35 tests)
 docs/                 Architecture, API, payroll, setup, security/privacy, UX, testing, AI accuracy, notices
 tools/                face_benchmark.py
 dist/                 signed release APK
@@ -123,7 +132,7 @@ export JAVA_HOME=$HOME/tools/jdk-17
 export ANDROID_HOME=$HOME/Android/Sdk
 export PATH=$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH
 
-./gradlew :app:testDebugUnitTest --console=plain   # 85 JVM tests
+./gradlew :app:testDebugUnitTest --console=plain   # 86 JVM tests
 ./gradlew :app:assembleDebug --console=plain
 ./gradlew :app:assembleRelease --console=plain \
   -PKAZIPULSE_KEYSTORE=/path/outside/repo/release.jks \
@@ -139,16 +148,16 @@ distribution/updates.
 ### Backend tests
 
 ```bash
-node --test backend/tests/*.test.js                # 33 tests, Node 18+
+node --test backend/tests/*.test.js                # 35 tests, Node 18+
 ```
 
 ## Verification status (v1.0.0)
 
 | Check | Result |
 | --- | --- |
-| Kotlin JVM unit tests (`:app:testDebugUnitTest`) | 85 tests, 0 failures |
+| Kotlin JVM unit tests (`:app:testDebugUnitTest`) | 86 tests, 0 failures |
 | `:app:compileDebugKotlin`, `:app:assembleDebug` | successful |
-| Backend Node tests (`node --test backend/tests/*.test.js`) | 33 tests, 33 pass |
+| Backend Node tests (`node --test backend/tests/*.test.js`) | 35 tests, 35 pass |
 | All `backend/*.gs` syntax check (`vm.Script`) | pass |
 | Signed release build + `apksigner verify` | v2 signature verifies |
 | Release manifest: cleartext off, backup off, extraction rules | verified via `aapt2` |

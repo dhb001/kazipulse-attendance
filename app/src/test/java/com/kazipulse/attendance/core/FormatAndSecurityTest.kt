@@ -222,4 +222,21 @@ class FormatAndSecurityTest {
         assertEquals("8h 30m", formatDuration(510))
         assertEquals("0m", formatDuration(-10))
     }
+
+    @Test
+    fun personRules_requireEmployeeIdAndValidMobileNumber() {
+        assertTrue(PersonRules.validEmployeeId("EMP-001"))
+        assertTrue(PersonRules.validEmployeeId(" 12345678 "))
+        assertFalse(PersonRules.validEmployeeId(""))
+        assertFalse(PersonRules.validEmployeeId("   "))
+        assertFalse(PersonRules.validEmployeeId("x".repeat(PersonRules.EMPLOYEE_ID_MAX + 1)))
+
+        assertTrue(PersonRules.validMobile("0712345678"))
+        assertTrue(PersonRules.validMobile("+254 712 345 678"))
+        assertEquals(12, PersonRules.mobileDigits("+254 712 345 678"))
+        assertFalse(PersonRules.validMobile(""))
+        assertFalse(PersonRules.validMobile("123456")) // too few digits
+        assertFalse(PersonRules.validMobile("1234567890123456")) // more than 15 digits
+        assertFalse(PersonRules.validMobile("0712345" + " ".repeat(35) + "678")) // over 40 chars
+    }
 }
